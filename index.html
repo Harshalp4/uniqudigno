@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VitalScan — Premium Healthcare Diagnostics Prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ================= DESIGN TOKENS ================= */
+:root{
+  --primary:#00897B; --primary-dark:#00695C; --primary-light:#E0F2F1;
+  --accent:#2979FF; --success:#43A047; --warning:#FB8C00; --critical:#E53935;
+  --bg:#F8FAFB; --surface:#FFFFFF; --text:#1A1A2E; --text2:#6B7280; --border:#E5E7EB;
+  --r-card:16px; --r-input:12px; --r-tag:8px;
+  --shadow:0 2px 16px rgba(0,0,0,0.08);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{font-family:'Inter',system-ui,sans-serif;color:var(--text);}
+body{
+  background:#F0F4F8;
+  background-image:repeating-linear-gradient(45deg,rgba(0,137,123,.04) 0 2px,transparent 2px 24px);
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  padding:32px 0;gap:32px;
+}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;}
+img{display:block;}
+::-webkit-scrollbar{width:0;height:0;}
+
+/* ================= PHONE FRAME ================= */
+.phone-frame{
+  width:390px;height:844px;background:#fff;border-radius:54px;border:12px solid #1A1A2E;
+  box-shadow:0 0 0 2px #333,0 40px 80px rgba(0,0,0,.4),inset 0 0 0 2px #555;
+  overflow:hidden;position:relative;flex-shrink:0;
+}
+/* status bar */
+.statusbar{
+  position:absolute;top:0;left:0;right:0;height:44px;z-index:600;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 26px;font-size:14px;font-weight:600;color:var(--text);
+  pointer-events:none;
+}
+.statusbar.light{color:#fff;}
+.statusbar .right{display:flex;align-items:center;gap:6px;}
+.sig{display:flex;align-items:flex-end;gap:2px;height:11px;}
+.sig i{width:3px;background:currentColor;border-radius:1px;}
+.sig i:nth-child(1){height:4px;}.sig i:nth-child(2){height:6px;}
+.sig i:nth-child(3){height:8px;}.sig i:nth-child(4){height:11px;}
+.bat{width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;padding:1.5px;}
+.bat::after{content:"";position:absolute;right:-3px;top:3px;width:2px;height:4px;background:currentColor;border-radius:1px;}
+.bat i{display:block;height:100%;width:75%;background:currentColor;border-radius:1px;}
+.notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:120px;height:28px;background:#1A1A2E;border-radius:16px;z-index:601;}
+
+/* ================= SCREEN SYSTEM ================= */
+.screen{
+  position:absolute;inset:0;background:var(--bg);overflow-y:auto;overflow-x:hidden;
+  display:none;flex-direction:column;
+}
+.screen.active{display:flex;animation:screenIn .25s ease both;}
+.screen.exiting{display:flex;animation:screenOut .15s ease both;}
+@keyframes screenIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+@keyframes screenOut{from{opacity:1;}to{opacity:0;}}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;}
+.pad{padding:0 18px;}
+.pt-status{padding-top:50px;}
+
+/* ================= TYPOGRAPHY / GENERIC ================= */
+h1{font-size:24px;font-weight:800;}h2{font-size:19px;font-weight:700;}
+h3{font-size:16px;font-weight:600;}
+.muted{color:var(--text2);}
+.row{display:flex;align-items:center;}
+.between{justify-content:space-between;}
+.gap8{gap:8px;}.gap12{gap:12px;}
+.section-title{font-size:17px;font-weight:700;margin:20px 0 12px;display:flex;justify-content:space-between;align-items:center;}
+.section-title a{font-size:13px;color:var(--primary);font-weight:600;cursor:pointer;}
+
+/* buttons */
+.btn{
+  background:var(--primary);color:#fff;font-weight:600;font-size:15px;
+  padding:15px;border-radius:var(--r-input);width:100%;text-align:center;
+  transition:transform .1s,box-shadow .2s;box-shadow:0 4px 14px rgba(0,137,123,.3);
+}
+.btn:active{transform:scale(.97);}
+.btn.ghost{background:#fff;color:var(--primary);border:1.5px solid var(--primary-light);box-shadow:none;}
+.btn.sm{padding:10px 16px;width:auto;font-size:13px;border-radius:10px;box-shadow:none;}
+.pill-btn{background:var(--primary);color:#fff;padding:8px 18px;border-radius:30px;font-weight:600;font-size:14px;transition:transform .1s;}
+.pill-btn:active{transform:scale(.95);}
+
+.card{background:var(--surface);border-radius:var(--r-card);box-shadow:var(--shadow);padding:16px;}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:var(--r-tag);font-size:11px;font-weight:600;}
+.tag.green{background:#E8F5E9;color:var(--success);}
+.tag.orange{background:#FFF3E0;color:var(--warning);}
+.tag.red{background:#FFEBEE;color:var(--critical);}
+.tag.teal{background:var(--primary-light);color:var(--primary-dark);}
+.tag.blue{background:#E3F2FD;color:var(--accent);}
+
+/* generic header bar */
+.appbar{display:flex;align-items:center;gap:14px;padding:48px 18px 12px;background:#fff;position:sticky;top:0;z-index:100;border-bottom:1px solid var(--border);}
+.appbar .ico{font-size:22px;width:30px;cursor:pointer;color:var(--text);}
+.appbar h3{flex:1;}
+.icon-btn{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;background:var(--bg);transition:transform .1s;}
+.icon-btn:active{transform:scale(.9);}
+
+/* reveal on scroll */
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .5s,transform .5s;}
+.reveal.in{opacity:1;transform:none;}
+
+/* ================= SPLASH ================= */
+#splash{background:radial-gradient(circle at 50% 40%,#4DB6AC 0%,#00897B 45%,#00695C 100%);align-items:center;justify-content:center;text-align:center;color:#fff;}
+.splash-wrap{display:flex;flex-direction:column;align-items:center;gap:14px;}
+.logo-mark{position:relative;width:120px;height:120px;display:flex;align-items:center;justify-content:center;animation:logoIn .6s cubic-bezier(.2,.9,.3,1.3) both;}
+@keyframes logoIn{from{transform:scale(.5);opacity:0;}to{transform:scale(1);opacity:1;}}
+.pulse-ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,255,255,.5);animation:pulseRing 2s ease-out infinite;}
+.pulse-ring:nth-child(2){animation-delay:1s;}
+@keyframes pulseRing{0%{transform:scale(.8);opacity:.8;}100%{transform:scale(1.8);opacity:0;}}
+.logo-circle{width:96px;height:96px;background:rgba(255,255,255,.18);border-radius:50%;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+.splash-name{font-size:40px;font-weight:800;letter-spacing:-1px;animation:fadeUp .4s .3s both;}
+.splash-tag{font-size:15px;opacity:.9;font-weight:400;animation:fadeUp .4s .5s both;}
+@keyframes fadeUp{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:.9;}}
+.splash-ver{position:absolute;bottom:30px;right:30px;font-size:12px;opacity:.7;}
+
+/* ================= ONBOARDING ================= */
+#onboarding{background:#000;}
+.onb-track{display:flex;height:100%;transition:transform .4s cubic-bezier(.4,0,.2,1);}
+.onb-slide{min-width:390px;height:100%;position:relative;overflow:hidden;}
+.onb-slide img{width:100%;height:100%;object-fit:cover;animation:floatY 3s ease-in-out infinite;}
+@keyframes floatY{0%,100%{transform:translateY(0) scale(1.06);}50%{transform:translateY(-8px) scale(1.06);}}
+.onb-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,105,92,.96) 0%,rgba(0,137,123,.5) 35%,transparent 60%);}
+.onb-text{position:absolute;bottom:120px;left:28px;right:28px;color:#fff;}
+.onb-text h1{font-size:28px;line-height:1.25;margin-bottom:10px;}
+.onb-text p{font-size:15px;opacity:.92;}
+.onb-skip{position:absolute;top:54px;right:24px;color:#fff;font-weight:600;font-size:14px;z-index:10;background:rgba(0,0,0,.2);padding:6px 14px;border-radius:20px;}
+.onb-bottom{position:absolute;bottom:36px;left:28px;right:28px;display:flex;align-items:center;justify-content:space-between;z-index:10;}
+.dots{display:flex;gap:8px;}
+.dots i{width:8px;height:8px;border-radius:4px;background:rgba(255,255,255,.5);transition:all .3s;}
+.dots i.on{width:26px;background:#fff;}
+.onb-next{background:#fff;color:var(--primary-dark);width:54px;height:54px;border-radius:50%;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.3);}
+
+/* ================= LOGIN ================= */
+#login{background:linear-gradient(160deg,#E0F2F1,#F8FAFB);justify-content:center;}
+.login-card{margin:0 22px;background:#fff;border-radius:24px;box-shadow:0 10px 40px rgba(0,0,0,.1);padding:32px 26px;}
+.login-logo{width:64px;height:64px;background:var(--primary-light);border-radius:18px;display:flex;align-items:center;justify-content:center;margin:0 auto 18px;}
+.phone-input{display:flex;align-items:center;border:1.5px solid var(--border);border-radius:var(--r-input);padding:0 14px;margin:18px 0;height:54px;}
+.phone-input .flag{font-size:20px;}.phone-input .pre{font-weight:600;margin:0 8px 0 6px;color:var(--text);}
+.phone-input input{border:none;outline:none;flex:1;font-size:16px;font-family:inherit;}
+.otp-boxes{display:flex;gap:8px;justify-content:space-between;margin:18px 0;}
+.otp-boxes input{width:46px;height:54px;border:1.5px solid var(--border);border-radius:12px;text-align:center;font-size:22px;font-weight:700;outline:none;transition:border .2s;}
+.otp-boxes input:focus{border-color:var(--primary);}
+.divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--text2);font-size:13px;}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--border);}
+.google-btn{display:flex;align-items:center;justify-content:center;gap:10px;border:1.5px solid var(--border);border-radius:var(--r-input);height:52px;font-weight:600;background:#fff;width:100%;}
+.guest-link{display:block;text-align:center;margin-top:18px;color:var(--primary);font-weight:600;font-size:14px;}
+.trust{display:flex;justify-content:center;gap:14px;margin-top:24px;font-size:11px;color:var(--text2);font-weight:500;}
+.trust span{display:flex;align-items:center;gap:4px;}
+.resend{text-align:center;font-size:13px;color:var(--text2);margin-top:4px;}
+
+/* ================= HOME ================= */
+.home-header{background:linear-gradient(135deg,#00897B,#00695C);padding:50px 18px 22px;color:#fff;border-radius:0 0 24px 24px;}
+.greet{font-size:13px;opacity:.85;}
+.uname{font-size:21px;font-weight:700;}
+.loc-pill{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.18);padding:4px 12px;border-radius:20px;font-size:12px;margin-top:6px;}
+.bell{position:relative;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:20px;}
+.bell .badge{position:absolute;top:6px;right:8px;width:9px;height:9px;background:var(--critical);border-radius:50%;border:2px solid #00897B;}
+.searchbar{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:13px 16px;margin-top:16px;box-shadow:0 6px 18px rgba(0,0,0,.12);}
+.searchbar input{border:none;outline:none;flex:1;font-size:14px;font-family:inherit;background:transparent;}
+.searchbar .voice{color:var(--primary);font-size:18px;}
+
+/* carousel */
+.carousel{margin-top:18px;overflow:hidden;border-radius:var(--r-card);}
+.car-track{display:flex;transition:transform .6s cubic-bezier(.4,0,.2,1);}
+.car-slide{min-width:100%;height:150px;position:relative;border-radius:var(--r-card);overflow:hidden;}
+.car-slide img{width:100%;height:100%;object-fit:cover;}
+.car-overlay{position:absolute;inset:0;background:linear-gradient(110deg,rgba(0,105,92,.92),rgba(0,137,123,.4));display:flex;flex-direction:column;justify-content:center;padding:0 22px;color:#fff;}
+.car-overlay h3{font-size:18px;margin-bottom:4px;}
+.car-overlay p{font-size:12px;opacity:.9;margin-bottom:10px;}
+.car-overlay .pill-btn{align-self:flex-start;background:#fff;color:var(--primary-dark);}
+.car-dots{display:flex;gap:6px;justify-content:center;margin-top:10px;}
+.car-dots i{width:6px;height:6px;border-radius:3px;background:var(--border);transition:all .3s;}
+.car-dots i.on{width:18px;background:var(--primary);}
+
+/* quick grid */
+.qgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px;}
+.qitem{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;background:#fff;border-radius:14px;box-shadow:var(--shadow);text-align:center;opacity:0;transform:translateY(12px);}
+.qitem.in{animation:qpop .4s ease both;}
+@keyframes qpop{to{opacity:1;transform:none;}}
+.qitem .qico{width:42px;height:42px;border-radius:12px;background:var(--primary-light);display:flex;align-items:center;justify-content:center;font-size:21px;}
+.qitem span{font-size:10.5px;font-weight:500;line-height:1.2;color:var(--text);}
+.qitem:active{transform:scale(.94);}
+
+/* last booking */
+.lastbook{background:linear-gradient(120deg,#E0F2F1,#fff);border-left:4px solid var(--primary);}
+.mini-step{display:flex;align-items:center;gap:0;margin-top:12px;}
+.mini-step .s{width:22px;height:22px;border-radius:50%;background:var(--border);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:600;flex-shrink:0;}
+.mini-step .s.done{background:var(--success);}
+.mini-step .s.cur{background:var(--primary);box-shadow:0 0 0 4px var(--primary-light);}
+.mini-step .ln{flex:1;height:2px;background:var(--border);}
+.mini-step .ln.done{background:var(--success);}
+
+/* health widget */
+.hs-widget{display:flex;align-items:center;gap:18px;background:linear-gradient(120deg,#00695C,#00897B);color:#fff;}
+.ring-wrap{position:relative;width:84px;height:84px;flex-shrink:0;}
+.ring-wrap .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.ring-wrap .num b{font-size:24px;}.ring-wrap .num small{font-size:9px;opacity:.8;}
+
+/* horizontal scroll cards */
+.hscroll{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;margin:0 -18px;padding-left:18px;padding-right:18px;scroll-snap-type:x mandatory;}
+.pkg-card{min-width:170px;background:#fff;border-radius:var(--r-card);box-shadow:var(--shadow);padding:14px;scroll-snap-align:start;animation:slideRight .5s both;}
+@keyframes slideRight{from{opacity:0;transform:translateX(40px);}to{opacity:1;transform:none;}}
+.pkg-card .pkico{width:40px;height:40px;border-radius:10px;background:var(--primary-light);display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:8px;}
+.pkg-card h4{font-size:14px;font-weight:600;}
+.pkg-card .cnt{font-size:11px;color:var(--text2);margin:2px 0 8px;}
+.price{font-weight:700;font-size:16px;color:var(--text);}
+.mrp{font-size:12px;color:var(--text2);text-decoration:line-through;margin-left:6px;}
+
+/* family avatars */
+.fam-row{display:flex;gap:14px;overflow-x:auto;}
+.fam-av{display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;}
+.fam-av img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2.5px solid #fff;box-shadow:var(--shadow);}
+.fam-av .score-badge{position:absolute;top:40px;right:-2px;background:var(--success);color:#fff;font-size:9px;font-weight:700;padding:2px 5px;border-radius:8px;border:1.5px solid #fff;}
+.fam-av span{font-size:11px;font-weight:500;}
+
+.coupon-strip{background:linear-gradient(110deg,#FB8C00,#FFB74D);color:#fff;border-radius:var(--r-card);padding:16px;display:flex;align-items:center;justify-content:space-between;}
+.coupon-strip .code{border:1.5px dashed #fff;padding:6px 12px;border-radius:8px;font-weight:700;letter-spacing:1px;}
+
+/* FAB */
+.fab{position:absolute;bottom:84px;right:18px;background:var(--primary);color:#fff;padding:13px 20px;border-radius:30px;font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;z-index:200;box-shadow:0 8px 24px rgba(0,137,123,.45);animation:fabPulse 2.5s ease-in-out infinite;}
+@keyframes fabPulse{0%,100%{box-shadow:0 8px 24px rgba(0,137,123,.45);}50%{box-shadow:0 8px 34px rgba(0,137,123,.75);}}
+
+/* bottom nav */
+.bottom-nav{position:absolute;bottom:0;left:0;right:0;height:68px;background:#fff;border-top:1px solid var(--border);display:flex;z-index:300;padding-bottom:6px;}
+.bottom-nav .nv{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;color:var(--text2);font-weight:500;}
+.bottom-nav .nv .nvico{font-size:21px;transition:transform .2s;}
+.bottom-nav .nv.on{color:var(--primary);}
+.bottom-nav .nv.on .nvico{transform:scale(1.18);}
+.bottom-nav .nv:active .nvico{transform:scale(.8);}
+
+/* ================= TEST LISTING / CARDS ================= */
+.filter-tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 18px;background:#fff;position:sticky;top:0;z-index:50;}
+.filter-tabs .ft{padding:7px 15px;border-radius:20px;font-size:13px;font-weight:600;background:var(--bg);color:var(--text2);white-space:nowrap;transition:all .2s;}
+.filter-tabs .ft.on{background:var(--primary);color:#fff;}
+.test-card{background:#fff;border-radius:var(--r-card);box-shadow:var(--shadow);padding:15px;margin-bottom:12px;}
+.test-card h4{font-size:15px;font-weight:600;margin-bottom:4px;}
+.test-meta{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
+.add-btn{border:1.5px solid var(--primary);color:var(--primary);font-weight:700;font-size:13px;padding:8px 18px;border-radius:10px;transition:all .15s;}
+.add-btn:active{transform:scale(.94);}
+.add-btn.added{background:var(--primary);color:#fff;}
+.disc-badge{background:#E8F5E9;color:var(--success);font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;}
+
+/* package listing */
+.pl-card{background:#fff;border-radius:var(--r-card);box-shadow:var(--shadow);padding:16px;margin-bottom:14px;position:relative;}
+.most-pop{position:absolute;top:-9px;left:16px;background:var(--warning);color:#fff;font-size:10px;font-weight:700;padding:3px 10px;border-radius:6px;}
+.incl-tags{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;}
+.cmp-chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);}
+.cmp-chk input{width:16px;height:16px;accent-color:var(--primary);}
+.compare-bar{position:absolute;bottom:0;left:0;right:0;background:var(--primary-dark);color:#fff;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;z-index:200;transform:translateY(100%);transition:transform .3s;}
+.compare-bar.show{transform:none;}
+
+/* ================= DETAIL ================= */
+.detail-hero{width:100%;height:200px;object-fit:cover;}
+.detail-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--border);background:#fff;position:sticky;top:54px;z-index:40;}
+.detail-tabs .dt{padding:12px 14px;font-size:13px;font-weight:600;color:var(--text2);white-space:nowrap;border-bottom:2px solid transparent;}
+.detail-tabs .dt.on{color:var(--primary);border-bottom-color:var(--primary);}
+.tab-pane{display:none;padding:16px 18px;}
+.tab-pane.on{display:block;animation:screenIn .3s both;}
+.acc-row{border:1px solid var(--border);border-radius:12px;margin-bottom:8px;overflow:hidden;}
+.acc-head{padding:13px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px;cursor:pointer;}
+.acc-body{max-height:0;overflow:hidden;transition:max-height .3s;padding:0 14px;color:var(--text2);font-size:13px;}
+.acc-body p{padding-bottom:13px;}
+.acc-row.open .acc-body{max-height:120px;}
+.review-card{border:1px solid var(--border);border-radius:12px;padding:13px;margin-bottom:10px;}
+.stars{color:#FFB300;font-size:13px;}
+.sample-report{position:relative;height:160px;border-radius:12px;overflow:hidden;margin-top:8px;}
+.sample-report img{width:100%;height:100%;object-fit:cover;filter:blur(4px);}
+.sample-report .ov{position:absolute;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;}
+.sticky-bottom{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--border);padding:14px 18px;display:flex;align-items:center;gap:14px;z-index:50;}
+
+/* ================= CART ================= */
+.cart-item{background:#fff;border-radius:var(--r-card);box-shadow:var(--shadow);padding:14px;margin-bottom:10px;}
+.assign-chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
+.assign-chips .ac{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;border:1px solid var(--border);font-size:11px;}
+.assign-chips .ac.on{background:var(--primary-light);border-color:var(--primary);color:var(--primary-dark);font-weight:600;}
+.assign-chips .ac img{width:18px;height:18px;border-radius:50%;object-fit:cover;}
+.coupon-box{display:flex;gap:8px;margin:14px 0;}
+.coupon-box input{flex:1;border:1.5px dashed var(--border);border-radius:10px;padding:12px;outline:none;font-family:inherit;font-size:13px;}
+.breakup{background:#fff;border-radius:var(--r-card);padding:16px;box-shadow:var(--shadow);}
+.breakup .li{display:flex;justify-content:space-between;font-size:14px;margin-bottom:10px;color:var(--text2);}
+.breakup .li.total{color:var(--text);font-weight:700;font-size:16px;border-top:1px dashed var(--border);padding-top:12px;margin-bottom:0;}
+
+/* ================= BOOKING ================= */
+.step-progress{height:5px;background:var(--border);border-radius:3px;margin:16px 18px;overflow:hidden;}
+.step-progress i{display:block;height:100%;background:var(--primary);width:20%;border-radius:3px;transition:width .4s ease;}
+.book-step{display:none;padding:0 18px;}
+.book-step.on{display:block;animation:screenIn .3s both;}
+.sel-card{border:1.5px solid var(--border);border-radius:14px;padding:15px;margin-bottom:10px;display:flex;align-items:center;gap:12px;transition:all .2s;}
+.sel-card.sel{border-color:var(--primary);background:var(--primary-light);}
+.sel-card img{width:44px;height:44px;border-radius:50%;object-fit:cover;}
+.sel-card .radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);margin-left:auto;flex-shrink:0;position:relative;}
+.sel-card.sel .radio{border-color:var(--primary);}
+.sel-card.sel .radio::after{content:"";position:absolute;inset:3px;background:var(--primary);border-radius:50%;}
+.date-scroll{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;}
+.date-pill{min-width:58px;text-align:center;padding:12px 0;border-radius:14px;border:1.5px solid var(--border);background:#fff;}
+.date-pill.on{background:var(--primary);color:#fff;border-color:var(--primary);}
+.date-pill.past{opacity:.4;}
+.date-pill .d{font-size:11px;}.date-pill .n{font-size:20px;font-weight:700;}
+.slot-tabs{display:flex;gap:8px;margin:14px 0;}
+.slot-tabs .st{flex:1;text-align:center;padding:10px;border-radius:10px;background:var(--bg);font-size:13px;font-weight:600;color:var(--text2);}
+.slot-tabs .st.on{background:var(--primary);color:#fff;}
+.slot-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.slot{padding:12px 6px;text-align:center;border-radius:10px;border:1.5px solid var(--border);font-size:13px;font-weight:600;background:#fff;animation:slotPop .3s both;}
+@keyframes slotPop{from{transform:scale(.7);opacity:0;}to{transform:scale(1);opacity:1;}}
+.slot.on{background:var(--primary);color:#fff;border-color:var(--primary);}
+.slot.off{background:var(--bg);color:var(--border);text-decoration:line-through;}
+.pay-method{display:flex;align-items:center;gap:12px;border:1.5px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;}
+.pay-method.sel{border-color:var(--primary);background:var(--primary-light);}
+.pay-method .pm-ico{font-size:22px;}
+.book-nav{position:sticky;bottom:0;background:#fff;padding:14px 18px;border-top:1px solid var(--border);}
+
+/* ================= CONFIRMATION ================= */
+#confirm{align-items:center;justify-content:flex-start;text-align:center;}
+.check-wrap{margin:30px auto 16px;}
+.checkmark{width:90px;height:90px;}
+.check-circle{stroke:var(--success);stroke-width:4;fill:none;stroke-dasharray:283;stroke-dashoffset:283;animation:drawCircle .6s ease forwards;}
+.check-tick{stroke:var(--success);stroke-width:5;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;animation:drawTick .4s .6s ease forwards,bounce .4s 1s ease;}
+@keyframes drawCircle{to{stroke-dashoffset:0;}}
+@keyframes drawTick{to{stroke-dashoffset:0;}}
+@keyframes bounce{0%,100%{transform:scale(1);}50%{transform:scale(1.15);}}
+.timeline{margin-top:20px;}
+.tl-step{display:flex;gap:14px;text-align:left;}
+.tl-step .tl-ico{display:flex;flex-direction:column;align-items:center;}
+.tl-step .dot{width:26px;height:26px;border-radius:50%;background:var(--border);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;flex-shrink:0;}
+.tl-step.done .dot{background:var(--success);}
+.tl-step.cur .dot{background:var(--primary);box-shadow:0 0 0 4px var(--primary-light);}
+.tl-step .line{width:2px;flex:1;background:var(--border);min-height:24px;}
+.tl-step.done .line{background:var(--success);}
+.tl-step .tl-txt{padding-bottom:18px;}
+.tl-step .tl-txt b{font-size:14px;}.tl-step .tl-txt p{font-size:12px;color:var(--text2);}
+.tech-card{display:flex;align-items:center;gap:12px;}
+.tech-card img{width:50px;height:50px;border-radius:50%;object-fit:cover;}
+
+/* ================= TRACKING ================= */
+.map-box{height:230px;background:linear-gradient(135deg,#B2DFDB,#80CBC4);position:relative;overflow:hidden;border-radius:var(--r-card);}
+.map-box::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.4) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.4) 1px,transparent 1px);background-size:30px 30px;}
+.map-route{position:absolute;top:50%;left:10%;right:20%;height:3px;background:repeating-linear-gradient(90deg,var(--primary) 0 8px,transparent 8px 16px);}
+.moving-pin{position:absolute;top:calc(50% - 30px);font-size:30px;animation:moveAcross 5s linear infinite;}
+@keyframes moveAcross{0%{left:8%;}100%{left:72%;}}
+.dest-pin{position:absolute;top:calc(50% - 16px);right:16%;font-size:26px;}
+.eta-badge{position:absolute;bottom:14px;left:14px;background:#fff;padding:8px 14px;border-radius:12px;box-shadow:var(--shadow);font-size:13px;font-weight:600;}
+
+/* ================= REPORTS ================= */
+.tab-bar{display:flex;background:#fff;border-bottom:1px solid var(--border);position:sticky;top:54px;z-index:40;}
+.tab-bar .tb{flex:1;text-align:center;padding:14px;font-size:14px;font-weight:600;color:var(--text2);border-bottom:2px solid transparent;}
+.tab-bar .tb.on{color:var(--primary);border-bottom-color:var(--primary);}
+.report-card{background:#fff;border-radius:var(--r-card);box-shadow:var(--shadow);padding:15px;margin-bottom:12px;border-left:4px solid var(--success);}
+.report-card.border{border-left-color:var(--warning);}
+.report-card.abn{border-left-color:var(--critical);}
+.report-actions{display:flex;gap:16px;margin-top:12px;}
+.report-actions a{font-size:13px;font-weight:600;color:var(--primary);display:flex;align-items:center;gap:4px;}
+.empty-state{text-align:center;padding:50px 30px;}
+.empty-state .ill{font-size:70px;margin-bottom:14px;}
+
+/* ================= REPORT DETAIL ================= */
+.nabl-badge{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(120deg,#FFD54F,#FFA000);color:#5D4037;font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;}
+.param-row{display:flex;align-items:center;gap:12px;padding:14px;background:#fff;border-radius:12px;box-shadow:var(--shadow);margin-bottom:8px;opacity:0;transform:translateX(-24px);}
+.param-row.in{animation:paramIn .4s both;}
+@keyframes paramIn{to{opacity:1;transform:none;}}
+.param-row .pstat{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.pstat.norm{background:#E8F5E9;color:var(--success);}
+.pstat.bord{background:#FFF3E0;color:var(--warning);}
+.pstat.abn{background:#FFEBEE;color:var(--critical);animation:redPulse 2s infinite;}
+@keyframes redPulse{0%,100%{box-shadow:0 0 0 0 rgba(229,57,53,.4);}50%{box-shadow:0 0 0 6px rgba(229,57,53,0);}}
+.param-row .pinfo{flex:1;}.param-row .pinfo b{font-size:14px;}.param-row .pinfo small{font-size:11px;color:var(--text2);}
+.param-row .pval{text-align:right;}.param-row .pval b{font-size:15px;}
+.spark{margin:14px 0;background:#fff;border-radius:12px;padding:14px;box-shadow:var(--shadow);}
+.spark polyline{stroke:var(--primary);stroke-width:2.5;fill:none;stroke-dasharray:400;stroke-dashoffset:400;}
+.spark.in polyline{animation:drawLine 1.2s ease forwards;}
+@keyframes drawLine{to{stroke-dashoffset:0;}}
+.ai-banner{background:linear-gradient(120deg,#00897B,#2979FF);color:#fff;border-radius:14px;padding:16px;display:flex;align-items:center;justify-content:space-between;margin-top:8px;}
+
+/* ================= HEALTH SCORE ================= */
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;padding:24px 0;}
+.gauge-wrap .gnum{font-size:46px;font-weight:800;color:var(--success);}
+.gauge-wrap .glabel{font-size:16px;font-weight:600;color:var(--success);}
+.subscore-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.ss-card{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:14px;}
+.ss-card .ss-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.ss-card .ss-ico{font-size:18px;}
+.ss-bar{height:7px;background:var(--bg);border-radius:4px;overflow:hidden;margin:8px 0 6px;}
+.ss-bar i{display:block;height:100%;border-radius:4px;width:0;transition:width 1s ease;}
+.insight-acc{background:#fff;border-radius:12px;box-shadow:var(--shadow);margin-bottom:10px;overflow:hidden;}
+
+/* ================= AI COPILOT ================= */
+#ai .ai-head{background:linear-gradient(120deg,#00897B,#00695C);color:#fff;padding:50px 18px 16px;}
+.chat-area{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px;background:var(--bg);}
+.bubble{max-width:80%;padding:12px 15px;border-radius:16px;font-size:14px;line-height:1.5;animation:bubbleUp .35s both;}
+@keyframes bubbleUp{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+.bubble.ai{background:#fff;box-shadow:var(--shadow);align-self:flex-start;border-bottom-left-radius:4px;}
+.bubble.user{background:var(--primary);color:#fff;align-self:flex-end;border-bottom-right-radius:4px;}
+.bubble .ai-extra{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 12px;background:var(--bg);}
+.chip{background:#fff;border:1px solid var(--primary-light);color:var(--primary-dark);padding:8px 14px;border-radius:20px;font-size:12.5px;font-weight:500;opacity:0;animation:chipIn .4s both;}
+@keyframes chipIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+.typing{display:flex;gap:4px;padding:14px 16px;background:#fff;border-radius:16px;align-self:flex-start;box-shadow:var(--shadow);}
+.typing i{width:8px;height:8px;border-radius:50%;background:var(--text2);animation:tdot 1.2s infinite;}
+.typing i:nth-child(2){animation-delay:.2s;}.typing i:nth-child(3){animation-delay:.4s;}
+@keyframes tdot{0%,60%,100%{transform:translateY(0);opacity:.4;}30%{transform:translateY(-7px);opacity:1;}}
+.chat-input{display:flex;gap:10px;padding:12px 18px;background:#fff;border-top:1px solid var(--border);align-items:center;}
+.chat-input input{flex:1;border:1.5px solid var(--border);border-radius:24px;padding:12px 16px;outline:none;font-family:inherit;font-size:14px;}
+.chat-input .send{width:44px;height:44px;border-radius:50%;background:var(--primary);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+
+/* ================= DOCTOR ================= */
+.doc-card{background:#fff;border-radius:var(--r-card);box-shadow:var(--shadow);padding:15px;margin-bottom:12px;}
+.doc-top{display:flex;gap:13px;}
+.doc-top img{width:60px;height:60px;border-radius:14px;object-fit:cover;}
+.doc-modes{display:flex;gap:8px;margin-top:12px;}
+.doc-modes .dm{flex:1;border:1.5px solid var(--border);border-radius:10px;padding:8px;text-align:center;font-size:11px;}
+.doc-modes .dm b{display:block;font-size:13px;color:var(--primary);}
+
+/* ================= MRI / SCANS ================= */
+.body-svg{display:flex;justify-content:center;padding:16px;background:#fff;border-radius:var(--r-card);box-shadow:var(--shadow);margin-bottom:14px;}
+.body-svg .region{fill:var(--primary-light);stroke:var(--primary);stroke-width:1.5;cursor:pointer;transition:fill .2s;}
+.body-svg .region.on{fill:var(--primary);}
+.centre-card{background:#fff;border-radius:var(--r-card);box-shadow:var(--shadow);padding:15px;margin-bottom:12px;}
+
+/* ================= FAMILY VAULT ================= */
+.member-switch{display:flex;gap:14px;overflow-x:auto;padding:14px 18px;background:#fff;}
+.member-switch .ms{display:flex;flex-direction:column;align-items:center;gap:5px;}
+.member-switch .ms img{width:54px;height:54px;border-radius:50%;object-fit:cover;border:3px solid transparent;}
+.member-switch .ms.on img{border-color:var(--primary);}
+.member-switch .ms span{font-size:11px;font-weight:500;}
+.vault-acc{background:#fff;border-radius:12px;box-shadow:var(--shadow);margin-bottom:10px;overflow:hidden;}
+.vault-acc .vh{padding:15px;display:flex;align-items:center;gap:12px;font-weight:600;cursor:pointer;}
+.vault-acc .vh .vcount{margin-left:auto;background:var(--primary-light);color:var(--primary-dark);font-size:11px;padding:2px 8px;border-radius:10px;}
+.vault-body{max-height:0;overflow:hidden;transition:max-height .35s;}
+.vault-acc.open .vault-body{max-height:300px;}
+.vault-item{display:flex;align-items:center;gap:12px;padding:12px 15px;border-top:1px solid var(--border);font-size:13px;}
+
+/* ================= REWARDS ================= */
+.wallet{background:linear-gradient(120deg,#00695C,#00897B,#26A69A);color:#fff;border-radius:20px;padding:22px;position:relative;overflow:hidden;}
+.wallet::after{content:"";position:absolute;top:-40%;left:-30%;width:80%;height:200%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.25),transparent);transform:rotate(25deg);animation:shimmer 3s infinite;}
+@keyframes shimmer{0%{left:-50%;}100%{left:120%;}}
+.wallet .bal{font-size:34px;font-weight:800;}
+.tier-badge{display:flex;align-items:center;gap:14px;background:#fff;border-radius:var(--r-card);box-shadow:var(--shadow);padding:16px;margin:14px 0;}
+.benefit-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.bcol{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:12px 8px;text-align:center;}
+.bcol h4{font-size:13px;margin-bottom:8px;}
+.bcol .bl{font-size:11px;color:var(--text2);margin-bottom:6px;}
+.bcol.gold{border:2px solid #FFB300;}
+.referral{background:linear-gradient(120deg,#2979FF,#5C6BC0);color:#fff;border-radius:var(--r-card);padding:18px;margin:14px 0;}
+.referral .code{background:rgba(255,255,255,.2);border:1.5px dashed #fff;padding:8px 14px;border-radius:10px;font-weight:700;letter-spacing:1px;display:inline-block;margin:8px 0;}
+.txn{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px;}
+
+/* ================= PROFILE ================= */
+.prof-head{background:linear-gradient(135deg,#00897B,#00695C);color:#fff;padding:50px 18px 24px;text-align:center;}
+.prof-head img{width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.4);margin:0 auto 12px;}
+.prof-badges{display:flex;justify-content:center;gap:8px;margin-top:8px;}
+.prof-badges .pb{background:rgba(255,255,255,.2);padding:4px 12px;border-radius:20px;font-size:12px;}
+.menu-item{display:flex;align-items:center;gap:14px;padding:16px 18px;background:#fff;border-bottom:1px solid var(--border);font-size:15px;font-weight:500;}
+.menu-item .mi-ico{width:36px;height:36px;border-radius:10px;background:var(--primary-light);display:flex;align-items:center;justify-content:center;font-size:17px;}
+.menu-item .chev{margin-left:auto;color:var(--text2);}
+.menu-item.logout{color:var(--critical);}.menu-item.logout .mi-ico{background:#FFEBEE;}
+
+/* modal */
+.modal-overlay{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:700;display:none;align-items:flex-end;}
+.modal-overlay.show{display:flex;animation:screenIn .2s;}
+.modal{background:#fff;width:100%;border-radius:24px 24px 0 0;padding:24px;animation:slideUp .3s ease;}
+@keyframes slideUp{from{transform:translateY(100%);}to{transform:none;}}
+.modal h3{margin-bottom:8px;}
+.modal-btns{display:flex;gap:12px;margin-top:20px;}
+
+/* ================= TOAST ================= */
+.toast{position:absolute;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:#fff;padding:11px 20px;border-radius:24px;font-size:13px;font-weight:500;z-index:800;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ================= ADMIN PORTAL ================= */
+.admin-portal{width:1000px;max-width:95vw;background:#fff;border-radius:18px;box-shadow:0 30px 70px rgba(0,0,0,.25);overflow:hidden;display:flex;min-height:560px;}
+.admin-side{width:220px;background:#1A1A2E;color:#fff;padding:22px 0;flex-shrink:0;}
+.admin-side .alogo{font-size:20px;font-weight:800;padding:0 22px 22px;display:flex;align-items:center;gap:8px;}
+.admin-side .alogo span{color:#4DB6AC;}
+.admin-nav-item{padding:12px 22px;font-size:14px;display:flex;align-items:center;gap:12px;color:#B0BEC5;cursor:pointer;transition:all .15s;}
+.admin-nav-item:hover{background:rgba(255,255,255,.05);color:#fff;}
+.admin-nav-item.on{background:var(--primary);color:#fff;}
+.admin-main{flex:1;padding:26px;background:#F8FAFB;overflow:auto;}
+.admin-main h2{margin-bottom:4px;}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:20px 0;}
+.kpi{background:#fff;border-radius:14px;padding:18px;box-shadow:var(--shadow);}
+.kpi .kl{font-size:13px;color:var(--text2);}
+.kpi .kv{font-size:26px;font-weight:800;margin-top:6px;}
+.kpi .kt{font-size:12px;color:var(--success);margin-top:4px;}
+.admin-table{background:#fff;border-radius:14px;box-shadow:var(--shadow);overflow:hidden;margin-top:20px;}
+.admin-table table{width:100%;border-collapse:collapse;}
+.admin-table th{text-align:left;padding:14px 16px;font-size:12px;color:var(--text2);text-transform:uppercase;border-bottom:1px solid var(--border);background:#FAFBFC;}
+.admin-table td{padding:14px 16px;font-size:13px;border-bottom:1px solid var(--border);}
+.admin-chart{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:20px;margin-top:20px;}
+.bars{display:flex;align-items:flex-end;gap:14px;height:160px;margin-top:16px;}
+.bars .bar{flex:1;background:linear-gradient(to top,#00897B,#4DB6AC);border-radius:6px 6px 0 0;height:0;transition:height 1s ease;position:relative;}
+.bars .bar span{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:600;}
+.bars-x{display:flex;gap:14px;margin-top:8px;}
+.bars-x span{flex:1;text-align:center;font-size:11px;color:var(--text2);}
+
+.section-label{text-align:center;color:#607D8B;font-size:13px;font-weight:600;margin-bottom:-16px;text-transform:uppercase;letter-spacing:1px;}
+
+@media(max-width:430px){
+  body{padding:0;gap:0;background:#000;}
+  .phone-frame{width:100vw;height:100vh;border-radius:0;border:none;box-shadow:none;}
+  .notch{display:none;}
+  .admin-portal{display:none;}
+  .section-label{display:none;}
+}
+</style>
+</head>
+<body>
+
+<div class="section-label">📱 VitalScan — Mobile Prototype</div>
+
+<div class="phone-frame" id="phone">
+  <div class="notch"></div>
+  <div class="statusbar light" id="statusbar">
+    <span>9:41</span>
+    <div class="right">
+      <div class="sig"><i></i><i></i><i></i><i></i></div>
+      <span style="font-size:11px">5G</span>
+      <div class="bat"><i></i></div>
+    </div>
+  </div>
+
+  <!-- ================= SPLASH ================= -->
+  <div class="screen active" id="splash">
+    <div class="splash-wrap">
+      <div class="logo-mark">
+        <div class="pulse-ring"></div><div class="pulse-ring"></div>
+        <div class="logo-circle">
+          <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+            <path d="M3 12h4l2-7 4 14 2-7h6"/>
+          </svg>
+        </div>
+      </div>
+      <div class="splash-name">VitalScan</div>
+      <div class="splash-tag">Your health, intelligently managed</div>
+    </div>
+    <div class="splash-ver">v1.0.0</div>
+  </div>
+
+  <!-- ================= ONBOARDING ================= -->
+  <div class="screen" id="onboarding">
+    <div class="onb-skip" onclick="showScreen('login')">Skip</div>
+    <div class="onb-track" id="onbTrack">
+      <div class="onb-slide">
+        <img src="https://images.unsplash.com/photo-1631549916768-4119b2e5f926?w=600&q=80" onerror="this.src='https://picsum.photos/seed/health1/400/800'">
+        <div class="onb-overlay"></div>
+        <div class="onb-text"><h1>Book lab tests from your doorstep</h1><p>Certified phlebotomists collect samples at home, at your convenience.</p></div>
+      </div>
+      <div class="onb-slide">
+        <img src="https://images.unsplash.com/photo-1576671081837-49000212a370?w=600&q=80" onerror="this.src='https://picsum.photos/seed/health2/400/800'">
+        <div class="onb-overlay"></div>
+        <div class="onb-text"><h1>Understand your health with AI insights</h1><p>Get plain-language explanations of every report parameter.</p></div>
+      </div>
+      <div class="onb-slide">
+        <img src="https://images.unsplash.com/photo-1511174511562-5f7f18b874f8?w=600&q=80" onerror="this.src='https://picsum.photos/seed/health3/400/800'">
+        <div class="onb-overlay"></div>
+        <div class="onb-text"><h1>Manage your entire family's health</h1><p>One vault for reports, prescriptions and vaccinations.</p></div>
+      </div>
+    </div>
+    <div class="onb-bottom">
+      <div class="dots" id="onbDots"><i class="on"></i><i></i><i></i></div>
+      <div class="onb-next" onclick="onbNext()">→</div>
+    </div>
+  </div>
+
+  <!-- ================= LOGIN ================= -->
+  <div class="screen" id="login">
+    <div class="login-card">
+      <div class="login-logo">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#00897B" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>
+      </div>
+      <div id="loginPhase">
+        <h2 style="text-align:center">Enter your mobile number</h2>
+        <p class="muted" style="text-align:center;font-size:13px;margin-top:6px">We'll send you a verification code</p>
+        <div class="phone-input">
+          <span class="flag">🇮🇳</span><span class="pre">+91</span>
+          <input type="tel" maxlength="10" placeholder="98765 43210" value="98765 43210">
+        </div>
+        <button class="btn" onclick="showOtp()">Get OTP</button>
+      </div>
+      <div id="otpPhase" style="display:none">
+        <h2 style="text-align:center">Verify OTP</h2>
+        <p class="muted" style="text-align:center;font-size:13px;margin-top:6px">Code sent to +91 98765 43210</p>
+        <div class="otp-boxes" id="otpBoxes">
+          <input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric">
+          <input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric">
+        </div>
+        <div class="resend">Resend OTP in <b id="resendT">30</b>s</div>
+        <button class="btn" style="margin-top:16px" onclick="showScreen('home');initHome()">Verify & Continue</button>
+      </div>
+      <div class="divider">or</div>
+      <button class="google-btn" onclick="showScreen('home');initHome()">
+        <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.4 29.3 35 24 35c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.5 6.5 29.5 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20c11 0 19.7-8 19.7-20 0-1.3-.1-2.3-.1-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 16 19 13 24 13c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.5 6.5 29.5 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.4 0 10.3-2.1 14-5.4l-6.5-5.5C29.7 34.5 27 35 24 35c-5.3 0-9.7-2.6-11.3-7l-6.6 5.1C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.5l6.5 5.5C42 35.9 44 30.4 44 24c0-1.3-.1-2.3-.4-3.5z"/></svg>
+        Continue with Google
+      </button>
+      <span class="guest-link" onclick="showScreen('home');initHome()">Browse as Guest</span>
+      <div class="trust">
+        <span>🔒 Encrypted</span><span>🛡️ HIPAA Safe</span><span>⭐ 4.8 Rated</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= HOME ================= -->
+  <div class="screen" id="home">
+    <div class="scroll" id="homeScroll" style="padding-bottom:80px">
+      <div class="home-header">
+        <div class="row between">
+          <div>
+            <div class="greet">Good morning,</div>
+            <div class="uname">Harshal 👋</div>
+            <div class="loc-pill">📍 Vashi, Navi Mumbai ▾</div>
+          </div>
+          <div class="bell" onclick="toast('No new notifications')">🔔<span class="badge"></span></div>
+        </div>
+        <div class="searchbar" onclick="showScreen('search')">
+          <span>🔍</span><input placeholder="Search tests, packages, symptoms..." readonly>
+          <span class="voice">🎤</span>
+        </div>
+      </div>
+
+      <div class="pad">
+        <!-- carousel -->
+        <div class="carousel">
+          <div class="car-track" id="carTrack">
+            <div class="car-slide" onclick="showScreen('pkgDetail')">
+              <img src="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800&q=80" onerror="this.src='https://picsum.photos/seed/b1/800/300'">
+              <div class="car-overlay"><h3>Full Body Checkup</h3><p>58 tests at ₹599 · Save 76%</p><button class="pill-btn">Book Now</button></div>
+            </div>
+            <div class="car-slide" onclick="showScreen('pkgDetail')">
+              <img src="https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=800&q=80" onerror="this.src='https://picsum.photos/seed/b2/800/300'">
+              <div class="car-overlay"><h3>Free Home Collection</h3><p>On orders above ₹499</p><button class="pill-btn">Explore</button></div>
+            </div>
+            <div class="car-slide" onclick="showScreen('pkgDetail')">
+              <img src="https://images.unsplash.com/photo-1511174511562-5f7f18b874f8?w=800&q=80" onerror="this.src='https://picsum.photos/seed/b3/800/300'">
+              <div class="car-overlay"><h3>Family Health Plans</h3><p>Cover up to 6 members</p><button class="pill-btn">View Plans</button></div>
+            </div>
+          </div>
+          <div class="car-dots" id="carDots"><i class="on"></i><i></i><i></i></div>
+        </div>
+
+        <!-- quick grid -->
+        <div class="section-title">Our Services</div>
+        <div class="qgrid" id="qgrid">
+          <div class="qitem" onclick="showScreen('testList')"><div class="qico">🩸</div><span>Blood Tests</span></div>
+          <div class="qitem" onclick="showScreen('pkgList')"><div class="qico">📦</div><span>Full Body</span></div>
+          <div class="qitem" onclick="showScreen('scans')"><div class="qico">🧲</div><span>MRI & Scans</span></div>
+          <div class="qitem" onclick="showScreen('doctors')"><div class="qico">👨‍⚕️</div><span>Doctor Consult</span></div>
+          <div class="qitem" onclick="showScreen('doctors')"><div class="qico">🥗</div><span>Diet Consult</span></div>
+          <div class="qitem" onclick="toast('Vaccination — coming soon')"><div class="qico">💉</div><span>Vaccination</span></div>
+          <div class="qitem" onclick="showScreen('reports')"><div class="qico">📄</div><span>Reports</span></div>
+          <div class="qitem" onclick="toast('Corporate Wellness — contact sales')"><div class="qico">🏢</div><span>Corporate</span></div>
+        </div>
+
+        <!-- last booking -->
+        <div class="section-title">Active Booking</div>
+        <div class="card lastbook reveal" onclick="showScreen('tracking')">
+          <div class="row between">
+            <div><b>CBC + Lipid Profile</b><div class="muted" style="font-size:12px">Booking #VS84021</div></div>
+            <span class="tag teal">In Progress</span>
+          </div>
+          <div class="mini-step">
+            <div class="s done">✓</div><div class="ln done"></div>
+            <div class="s done">✓</div><div class="ln done"></div>
+            <div class="s cur">3</div><div class="ln"></div>
+            <div class="s">4</div><div class="ln"></div>
+            <div class="s">5</div>
+          </div>
+          <div class="muted" style="font-size:11px;margin-top:6px">Technician on the way · ETA 18 min</div>
+        </div>
+
+        <!-- health score widget -->
+        <div class="section-title">Health Score</div>
+        <div class="card hs-widget reveal" onclick="showScreen('healthScore')">
+          <div class="ring-wrap">
+            <svg width="84" height="84" viewBox="0 0 84 84">
+              <circle cx="42" cy="42" r="36" stroke="rgba(255,255,255,.25)" stroke-width="7" fill="none"/>
+              <circle id="homeRing" cx="42" cy="42" r="36" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="226" transform="rotate(-90 42 42)"/>
+            </svg>
+            <div class="num"><b>72</b><small>/100</small></div>
+          </div>
+          <div>
+            <div style="font-weight:700;font-size:16px">Good Health</div>
+            <p style="font-size:12px;opacity:.85;margin:4px 0 10px">Your score improved 3 points this month.</p>
+            <span style="font-size:13px;font-weight:600;border-bottom:1px solid rgba(255,255,255,.5)">View full report →</span>
+          </div>
+        </div>
+
+        <!-- popular packages -->
+        <div class="section-title">Popular Packages <a onclick="showScreen('pkgList')">See all</a></div>
+      </div>
+      <div class="hscroll" id="popPkgs"></div>
+
+      <div class="pad">
+        <!-- recommended -->
+        <div class="section-title">Recommended for You</div>
+        <div id="recoCards"></div>
+
+        <!-- family -->
+        <div class="section-title">Family Health <a onclick="showScreen('vault')">Manage</a></div>
+        <div class="card reveal"><div class="fam-row" id="famRow"></div></div>
+
+        <!-- offers -->
+        <div class="section-title">Offers</div>
+        <div class="coupon-strip reveal">
+          <div><div style="font-weight:700">Flat 20% OFF</div><div style="font-size:12px;opacity:.9">On your first booking</div></div>
+          <div class="code">HEALTH20</div>
+        </div>
+        <div style="height:20px"></div>
+      </div>
+    </div>
+
+    <div class="fab" onclick="toast('Calling 1800-VITALSCAN...')">📞 Call to Book</div>
+
+    <div class="bottom-nav" id="bnav">
+      <div class="nv on" onclick="navTo('home',this)"><span class="nvico">🏠</span>Home</div>
+      <div class="nv" onclick="navTo('doctors',this)"><span class="nvico">🩺</span>Care</div>
+      <div class="nv" onclick="navTo('reports',this)"><span class="nvico">📄</span>Reports</div>
+      <div class="nv" onclick="navTo('healthScore',this)"><span class="nvico">💯</span>Score</div>
+      <div class="nv" onclick="navTo('profile',this)"><span class="nvico">👤</span>Profile</div>
+    </div>
+  </div>
+
+  <!-- ================= SEARCH ================= -->
+  <div class="screen" id="search">
+    <div class="appbar pt-status">
+      <span class="ico" onclick="goBack()">←</span>
+      <div class="searchbar" style="margin:0;flex:1;box-shadow:none;border:1.5px solid var(--border)">
+        <span>🔍</span><input id="searchInput" placeholder="Search tests..." oninput="liveSearch()" autofocus>
+      </div>
+    </div>
+    <div class="scroll pad" style="padding-top:16px">
+      <div id="searchResults"></div>
+      <div id="searchDefault">
+        <div class="section-title" style="margin-top:0">Recent Searches</div>
+        <div class="row gap8" style="flex-wrap:wrap" id="recentChips">
+          <span class="tag teal" style="padding:8px 12px">CBC <b onclick="this.parentElement.remove()" style="margin-left:4px">✕</b></span>
+          <span class="tag teal" style="padding:8px 12px">Thyroid <b onclick="this.parentElement.remove()" style="margin-left:4px">✕</b></span>
+          <span class="tag teal" style="padding:8px 12px">Vitamin D <b onclick="this.parentElement.remove()" style="margin-left:4px">✕</b></span>
+        </div>
+        <div class="section-title">Trending Tests</div>
+        <div id="trendingList"></div>
+        <div class="section-title">Common Concerns</div>
+        <div class="row gap8" style="flex-wrap:wrap">
+          <span class="tag blue" style="padding:9px 13px" onclick="showScreen('testList')">😴 Feeling tired?</span>
+          <span class="tag blue" style="padding:9px 13px" onclick="showScreen('testList')">💇 Hair fall?</span>
+          <span class="tag blue" style="padding:9px 13px" onclick="showScreen('testList')">🤢 Digestion issues?</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TEST LISTING ================= -->
+  <div class="screen" id="testList">
+    <div class="appbar pt-status"><span class="ico" onclick="goBack()">←</span><h3>Blood Tests</h3><span class="ico" onclick="showScreen('cart')">🛒</span></div>
+    <div class="filter-tabs" id="testTabs">
+      <div class="ft on" onclick="filterTests('All',this)">All</div>
+      <div class="ft" onclick="filterTests('Vitamins',this)">Vitamins</div>
+      <div class="ft" onclick="filterTests('Hormones',this)">Hormones</div>
+      <div class="ft" onclick="filterTests('Diabetes',this)">Diabetes</div>
+      <div class="ft" onclick="filterTests('Liver',this)">Liver</div>
+      <div class="ft" onclick="filterTests('Kidney',this)">Kidney</div>
+    </div>
+    <div class="row between pad" style="padding-top:10px"><span class="muted" style="font-size:12px" id="testCount">10 tests</span><span class="muted" style="font-size:12px">Sort: Popularity ▾</span></div>
+    <div class="scroll pad" id="testListBody" style="padding-top:10px"></div>
+  </div>
+
+  <!-- ================= PACKAGE LISTING ================= -->
+  <div class="screen" id="pkgList">
+    <div class="appbar pt-status"><span class="ico" onclick="goBack()">←</span><h3>Health Packages</h3><span class="ico" onclick="showScreen('cart')">🛒</span></div>
+    <div class="scroll pad" style="padding-top:16px;padding-bottom:80px">
+      <div class="detail-hero" style="height:130px;border-radius:var(--r-card);overflow:hidden;margin-bottom:16px">
+        <img src="https://images.unsplash.com/photo-1579154204601-01588f351e67?w=800&q=80" style="width:100%;height:100%;object-fit:cover" onerror="this.src='https://picsum.photos/seed/pl/800/300'">
+      </div>
+      <div id="pkgListBody"></div>
+    </div>
+    <div class="compare-bar" id="compareBar" onclick="toast('Comparing 2 packages...')">
+      <span><b id="cmpCount">2</b> packages selected</span>
+      <button class="pill-btn" style="background:#fff;color:var(--primary-dark)">Compare →</button>
+    </div>
+  </div>
+
+  <!-- ================= TEST/PKG DETAIL ================= -->
+  <div class="screen" id="pkgDetail">
+    <div class="appbar pt-status" style="position:sticky"><span class="ico" onclick="goBack()">←</span><h3 style="font-size:15px">Full Body Basic</h3><span class="ico" onclick="toast('Link copied')">🔗</span><span class="ico" onclick="showScreen('cart')">🛒</span></div>
+    <div class="scroll">
+      <img class="detail-hero" src="https://images.unsplash.com/photo-1530026405186-ed1f139313f3?w=800&q=80" onerror="this.src='https://picsum.photos/seed/dh/800/400'">
+      <div class="pad" style="padding-top:16px">
+        <div class="row between">
+          <div><h2>Full Body Basic</h2><div class="muted" style="font-size:13px">58 parameters · Report in 12h</div></div>
+          <span class="disc-badge">76% OFF</span>
+        </div>
+        <div class="row gap8" style="margin-top:10px;align-items:baseline">
+          <span class="price" style="font-size:22px">₹599</span><span class="mrp">₹2499</span>
+          <span class="tag green">You save ₹1900</span>
+        </div>
+      </div>
+      <div class="detail-tabs" id="detailTabs">
+        <div class="dt on" onclick="detailTab('ov',this)">Overview</div>
+        <div class="dt" onclick="detailTab('pa',this)">Parameters</div>
+        <div class="dt" onclick="detailTab('pr',this)">Prep</div>
+        <div class="dt" onclick="detailTab('fq',this)">FAQs</div>
+        <div class="dt" onclick="detailTab('rv',this)">Reviews</div>
+      </div>
+      <div class="tab-pane on" id="tab-ov">
+        <p style="font-size:14px;line-height:1.6;color:var(--text2)">A comprehensive screening covering 58 vital parameters across organ systems — complete blood count, lipids, liver, kidney, thyroid and diabetes markers. Ideal for an annual baseline health assessment.</p>
+        <div class="section-title">What's included</div>
+        <div class="incl-tags">
+          <span class="tag teal">CBC</span><span class="tag teal">Lipid Profile</span><span class="tag teal">LFT</span><span class="tag teal">KFT</span><span class="tag teal">Thyroid</span><span class="tag teal">HbA1c</span><span class="tag teal">Vitamin D</span><span class="tag teal">+51 more</span>
+        </div>
+        <div class="section-title">Sample Report</div>
+        <div class="sample-report" onclick="toast('Opening sample report...')">
+          <img src="https://images.unsplash.com/photo-1576671081837-49000212a370?w=600&q=80" onerror="this.src='https://picsum.photos/seed/sr/600/300'">
+          <div class="ov"><button class="pill-btn" style="background:#fff;color:var(--primary-dark)">👁 View Sample Report</button></div>
+        </div>
+      </div>
+      <div class="tab-pane" id="tab-pa">
+        <div class="acc-row open"><div class="acc-head" onclick="toggleAcc(this)">Complete Blood Count <span>▾</span></div><div class="acc-body"><p>Haemoglobin (13-17 g/dL), WBC (4000-11000/µL), Platelets, RBC, MCV, MCH and more.</p></div></div>
+        <div class="acc-row"><div class="acc-head" onclick="toggleAcc(this)">Lipid Profile <span>▾</span></div><div class="acc-body"><p>Total Cholesterol, HDL, LDL, Triglycerides, VLDL (Ref: &lt;200 mg/dL total).</p></div></div>
+        <div class="acc-row"><div class="acc-head" onclick="toggleAcc(this)">Liver Function <span>▾</span></div><div class="acc-body"><p>SGOT, SGPT, Bilirubin, Albumin, Alkaline Phosphatase.</p></div></div>
+        <div class="acc-row"><div class="acc-head" onclick="toggleAcc(this)">Thyroid Profile <span>▾</span></div><div class="acc-body"><p>TSH (0.4-4.0 mIU/L), T3, T4.</p></div></div>
+      </div>
+      <div class="tab-pane" id="tab-pr">
+        <div class="card" style="display:flex;gap:14px;align-items:center"><span style="font-size:30px">⏰</span><div><b>10-12 hours fasting required</b><p class="muted" style="font-size:13px;margin-top:4px">Water is allowed. Avoid alcohol 24h before. Best collected in the morning.</p></div></div>
+      </div>
+      <div class="tab-pane" id="tab-fq">
+        <div class="acc-row"><div class="acc-head" onclick="toggleAcc(this)">Is home collection free? <span>▾</span></div><div class="acc-body"><p>Yes, home collection is free for orders above ₹499.</p></div></div>
+        <div class="acc-row"><div class="acc-head" onclick="toggleAcc(this)">When do I get my report? <span>▾</span></div><div class="acc-body"><p>Reports are uploaded within 12 hours of sample collection.</p></div></div>
+      </div>
+      <div class="tab-pane" id="tab-rv">
+        <div class="review-card"><div class="row between"><b>Anjali R.</b><span class="tag green">✓ Verified</span></div><div class="stars">★★★★★</div><p style="font-size:13px;margin-top:6px;color:var(--text2)">Super smooth, technician arrived on time and reports came in 8 hours.</p></div>
+        <div class="review-card"><div class="row between"><b>Vikram S.</b><span class="tag green">✓ Verified</span></div><div class="stars">★★★★☆</div><p style="font-size:13px;margin-top:6px;color:var(--text2)">Great value for 58 tests. AI explanation of the report was very helpful.</p></div>
+        <div class="review-card"><div class="row between"><b>Meera K.</b><span class="tag green">✓ Verified</span></div><div class="stars">★★★★★</div><p style="font-size:13px;margin-top:6px;color:var(--text2)">Booked for my parents too. The family vault keeps everything organised.</p></div>
+      </div>
+    </div>
+    <div class="sticky-bottom">
+      <div><div class="muted" style="font-size:11px">Total</div><div class="price">₹599</div></div>
+      <button class="btn" style="flex:1" onclick="addToCart('Full Body Basic',599);showScreen('cart')">Add to Cart</button>
+    </div>
+  </div>
+
+  <!-- ================= CART ================= -->
+  <div class="screen" id="cart">
+    <div class="appbar pt-status"><span class="ico" onclick="goBack()">←</span><h3>Cart</h3></div>
+    <div class="scroll pad" style="padding-top:14px;padding-bottom:90px">
+      <div id="cartItems"></div>
+      <div class="card" style="text-align:center;padding:13px;color:var(--primary);font-weight:600;cursor:pointer" onclick="showScreen('testList')">+ Add more tests</div>
+      <div class="coupon-box">
+        <input id="couponInput" placeholder="Enter coupon code" value="HEALTH20">
+        <button class="btn sm" onclick="applyCoupon()">Apply</button>
+      </div>
+      <div id="couponSuccess" style="display:none" class="tag green" >🎉 HEALTH20 applied — You save ₹150!</div>
+      <div class="breakup" style="margin-top:14px">
+        <div class="li"><span>MRP Total</span><span id="bkMrp">₹3098</span></div>
+        <div class="li"><span>Discount</span><span style="color:var(--success)" id="bkDisc">− ₹1999</span></div>
+        <div class="li"><span>Home Collection</span><span style="color:var(--success)">FREE</span></div>
+        <div class="li total"><span>Total Payable</span><span id="bkTotal">₹1099</span></div>
+      </div>
+    </div>
+    <div class="sticky-bottom"><button class="btn" onclick="startBooking()">Proceed to Book</button></div>
+  </div>
+
+  <!-- ================= BOOKING ================= -->
+  <div class="screen" id="booking">
+    <div class="appbar pt-status"><span class="ico" onclick="bookBack()">←</span><h3 id="bookTitle">Who is this for?</h3></div>
+    <div class="step-progress"><i id="stepBar"></i></div>
+    <div class="scroll" style="padding-top:8px;padding-bottom:80px">
+      <div class="book-step on" id="bstep1">
+        <div class="sel-card sel" onclick="selCard(this)"><img src="https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=200&q=80" onerror="this.src='https://picsum.photos/seed/u/100'"><div><b>Harshal (You)</b><div class="muted" style="font-size:12px">34 · Male · O+</div></div><div class="radio"></div></div>
+        <div class="sel-card" onclick="selCard(this)"><img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&q=80" onerror="this.src='https://picsum.photos/seed/w/100'"><div><b>Priya</b><div class="muted" style="font-size:12px">Wife · 31</div></div><div class="radio"></div></div>
+        <div class="sel-card" onclick="selCard(this)"><img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&q=80" onerror="this.src='https://picsum.photos/seed/f/100'"><div><b>Ramesh</b><div class="muted" style="font-size:12px">Father · 62</div></div><div class="radio"></div></div>
+        <div class="sel-card" style="justify-content:center;color:var(--primary);font-weight:600" onclick="toast('Add member form')">+ Add New Member</div>
+      </div>
+      <div class="book-step" id="bstep2">
+        <div class="sel-card sel"><span style="font-size:24px">📍</span><div><b>Home</b><div class="muted" style="font-size:12px">A-402, Sea View Apartments, Sector 17, Vashi, Navi Mumbai 400703</div></div></div>
+        <button class="btn ghost" style="margin-top:10px" onclick="toast('Address form expanded')">+ Add New Address</button>
+      </div>
+      <div class="book-step" id="bstep3">
+        <p class="muted" style="font-size:13px;margin-bottom:12px">Select a collection date</p>
+        <div class="date-scroll" id="dateScroll"></div>
+      </div>
+      <div class="book-step" id="bstep4">
+        <div class="slot-tabs"><div class="st on" onclick="slotTab(this,'m')">Morning</div><div class="st" onclick="slotTab(this,'a')">Afternoon</div><div class="st" onclick="slotTab(this,'e')">Evening</div></div>
+        <div class="slot-grid" id="slotGrid"></div>
+      </div>
+      <div class="book-step" id="bstep5">
+        <div class="card"><b>Order Summary</b>
+          <div class="breakup" style="box-shadow:none;padding:12px 0 0">
+            <div class="li"><span>2 tests · Harshal</span><span>₹1099</span></div>
+            <div class="li"><span>Collection · 18 Jun, 7–8 AM</span><span>FREE</span></div>
+            <div class="li total"><span>Total</span><span>₹1099</span></div>
+          </div>
+        </div>
+        <div class="section-title">Payment Method</div>
+        <div class="pay-method sel" onclick="selPay(this)"><span class="pm-ico">📲</span><div><b>UPI</b><div class="muted" style="font-size:12px">GPay, PhonePe, Paytm</div></div></div>
+        <div class="pay-method" onclick="selPay(this)"><span class="pm-ico">💳</span><div><b>Credit / Debit Card</b></div></div>
+        <div class="pay-method" onclick="selPay(this)"><span class="pm-ico">🏦</span><div><b>Netbanking</b></div></div>
+        <div class="pay-method" onclick="selPay(this)"><span class="pm-ico">💵</span><div><b>Cash on Collection</b></div></div>
+      </div>
+    </div>
+    <div class="book-nav"><button class="btn" id="bookBtn" onclick="bookNext()">Continue</button></div>
+  </div>
+
+  <!-- ================= CONFIRMATION ================= -->
+  <div class="screen" id="confirm">
+    <div class="scroll pad" style="padding-top:40px;padding-bottom:30px;text-align:center">
+      <div class="check-wrap">
+        <svg class="checkmark" viewBox="0 0 100 100">
+          <circle class="check-circle" cx="50" cy="50" r="45"/>
+          <path class="check-tick" d="M30 52 L45 67 L72 35"/>
+        </svg>
+      </div>
+      <h1>Booking Confirmed!</h1>
+      <p class="muted" style="margin-top:6px">Booking ID: <b>#VS84102</b></p>
+      <div class="card tech-card" style="margin-top:20px;text-align:left">
+        <img src="https://images.unsplash.com/photo-1582750433449-648ed127bb54?w=200&q=80" onerror="this.src='https://picsum.photos/seed/t/100'">
+        <div style="flex:1"><b>Rajesh Kumar</b><div class="muted" style="font-size:12px">Phlebotomist · ⭐ 4.8</div></div>
+        <div style="text-align:right"><div class="tag teal">ETA 8:00 AM</div></div>
+      </div>
+      <div class="timeline" style="text-align:left;margin-top:24px">
+        <div class="tl-step done"><div class="tl-ico"><div class="dot">✓</div><div class="line"></div></div><div class="tl-txt"><b>Confirmed</b><p>Today, 9:41 AM</p></div></div>
+        <div class="tl-step cur"><div class="tl-ico"><div class="dot">2</div><div class="line"></div></div><div class="tl-txt"><b>Technician Assigned</b><p>Rajesh Kumar assigned</p></div></div>
+        <div class="tl-step"><div class="tl-ico"><div class="dot">3</div><div class="line"></div></div><div class="tl-txt"><b>On the Way</b><p>Pending</p></div></div>
+        <div class="tl-step"><div class="tl-ico"><div class="dot">4</div><div class="line"></div></div><div class="tl-txt"><b>Sample Collected</b><p>Pending</p></div></div>
+        <div class="tl-step"><div class="tl-ico"><div class="dot">5</div><div class="line"></div></div><div class="tl-txt"><b>Processing</b><p>Pending</p></div></div>
+        <div class="tl-step"><div class="tl-ico"><div class="dot">6</div></div><div class="tl-txt"><b>Report Ready</b><p>Pending</p></div></div>
+      </div>
+      <button class="btn" style="margin-top:10px" onclick="showScreen('tracking')">Track Technician</button>
+      <button class="btn ghost" style="margin-top:10px" onclick="toast('Added to calendar')">📅 Add to Calendar</button>
+    </div>
+  </div>
+
+  <!-- ================= TRACKING ================= -->
+  <div class="screen" id="tracking">
+    <div class="appbar pt-status"><span class="ico" onclick="goBack()">←</span><h3>Track Technician</h3></div>
+    <div class="scroll pad" style="padding-top:14px;padding-bottom:30px">
+      <div class="map-box">
+        <div class="map-route"></div>
+        <div class="moving-pin">🚐</div>
+        <div class="dest-pin">🏠</div>
+        <div class="eta-badge">🕐 Arriving in 18 min</div>
+      </div>
+      <div class="card tech-card" style="margin-top:14px">
+        <img src="https://images.unsplash.com/photo-1582750433449-648ed127bb54?w=200&q=80" onerror="this.src='https://picsum.photos/seed/t/100'">
+        <div style="flex:1"><b>Rajesh Kumar</b><div class="muted" style="font-size:12px">⭐ 4.8 · 2,400+ collections</div></div>
+        <button class="icon-btn" style="background:var(--primary-light);color:var(--primary)" onclick="toast('Calling technician...')">📞</button>
+      </div>
+      <div class="timeline" style="margin-top:18px">
+        <div class="tl-step done"><div class="tl-ico"><div class="dot">✓</div><div class="line"></div></div><div class="tl-txt"><b>Confirmed</b><p>9:41 AM</p></div></div>
+        <div class="tl-step done"><div class="tl-ico"><div class="dot">✓</div><div class="line"></div></div><div class="tl-txt"><b>Technician Assigned</b><p>9:43 AM</p></div></div>
+        <div class="tl-step cur"><div class="tl-ico"><div class="dot">3</div><div class="line"></div></div><div class="tl-txt"><b>On the Way</b><p>ETA 18 min</p></div></div>
+        <div class="tl-step"><div class="tl-ico"><div class="dot">4</div><div class="line"></div></div><div class="tl-txt"><b>Sample Collected</b><p>Pending</p></div></div>
+        <div class="tl-step"><div class="tl-ico"><div class="dot">5</div></div><div class="tl-txt"><b>Processing</b><p>Pending</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= REPORTS ================= -->
+  <div class="screen" id="reports">
+    <div class="appbar pt-status" style="position:sticky"><span class="ico" onclick="goHome()">←</span><h3>Reports</h3></div>
+    <div class="tab-bar" style="top:0">
+      <div class="tb on" onclick="repTab(this,'my')">My Reports</div>
+      <div class="tb" onclick="repTab(this,'fam')">Family</div>
+    </div>
+    <div class="filter-tabs" style="top:0;position:relative">
+      <div class="ft on" onclick="ftToggle(this)">All</div><div class="ft" onclick="ftToggle(this)">Blood</div>
+      <div class="ft" onclick="ftToggle(this)">Scans</div><div class="ft" onclick="ftToggle(this)">Packages</div>
+    </div>
+    <div class="scroll pad" style="padding-top:14px;padding-bottom:30px">
+      <div class="report-card" onclick="showScreen('reportDetail')">
+        <div class="row between"><div><b>Complete Blood Count</b><div class="muted" style="font-size:12px">Harshal · 12 Jun 2026</div></div><span class="tag red">2 Abnormal</span></div>
+        <div class="report-actions"><a onclick="event.stopPropagation();toast('Downloading PDF...')">⬇ Download</a><a onclick="event.stopPropagation();toast('Sharing...')">🔗 Share</a><a>👁 View</a></div>
+      </div>
+      <div class="report-card border" onclick="showScreen('reportDetail')">
+        <div class="row between"><div><b>Lipid Profile</b><div class="muted" style="font-size:12px">Harshal · 12 Jun 2026</div></div><span class="tag orange">Borderline</span></div>
+        <div class="report-actions"><a onclick="event.stopPropagation();toast('Downloading PDF...')">⬇ Download</a><a onclick="event.stopPropagation();toast('Sharing...')">🔗 Share</a><a>👁 View</a></div>
+      </div>
+      <div class="report-card" onclick="showScreen('reportDetail')">
+        <div class="row between"><div><b>Thyroid Profile</b><div class="muted" style="font-size:12px">Priya · 28 May 2026</div></div><span class="tag green">All Normal</span></div>
+        <div class="report-actions"><a onclick="event.stopPropagation();toast('Downloading PDF...')">⬇ Download</a><a onclick="event.stopPropagation();toast('Sharing...')">🔗 Share</a><a>👁 View</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= REPORT DETAIL ================= -->
+  <div class="screen" id="reportDetail">
+    <div class="appbar pt-status" style="position:sticky"><span class="ico" onclick="goBack()">←</span><h3 style="font-size:15px">CBC Report</h3><span class="ico" onclick="toast('Downloading...')">⬇</span><span class="ico" onclick="toast('Sharing...')">🔗</span></div>
+    <div class="scroll pad" style="padding-top:14px;padding-bottom:30px">
+      <div class="card">
+        <div class="row between"><div><b>Complete Blood Count</b><div class="muted" style="font-size:12px">12 Jun 2026 · Metropolis Labs</div></div><span class="nabl-badge">🏅 NABL</span></div>
+      </div>
+      <div class="section-title">Parameters</div>
+      <div id="paramRows"></div>
+      <div class="section-title">Haemoglobin Trend</div>
+      <div class="spark" id="sparkBox">
+        <svg width="100%" height="80" viewBox="0 0 300 80" preserveAspectRatio="none">
+          <polyline points="0,30 60,25 120,40 180,55 240,60 300,58"/>
+        </svg>
+        <div class="row between muted" style="font-size:10px;margin-top:4px"><span>Jan</span><span>Mar</span><span>Jun</span></div>
+      </div>
+      <div class="ai-banner" onclick="showScreen('ai')">
+        <div><b>🤖 Ask AI to explain this report</b><p style="font-size:12px;opacity:.9;margin-top:2px">Get a plain-language summary</p></div>
+        <span>→</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= HEALTH SCORE ================= -->
+  <div class="screen" id="healthScore">
+    <div class="appbar pt-status" style="position:sticky"><span class="ico" onclick="goHome()">←</span><h3>Health Score</h3></div>
+    <div class="scroll pad" style="padding-top:10px;padding-bottom:30px">
+      <div class="gauge-wrap">
+        <svg width="180" height="180" viewBox="0 0 180 180">
+          <circle cx="90" cy="90" r="78" stroke="#E5E7EB" stroke-width="12" fill="none"/>
+          <circle id="bigGauge" cx="90" cy="90" r="78" stroke="#43A047" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="490" stroke-dashoffset="490" transform="rotate(-90 90 90)"/>
+        </svg>
+        <div style="margin-top:-120px;text-align:center">
+          <div class="gnum" id="gaugeNum">0</div>
+          <div class="glabel">Good</div>
+        </div>
+        <div style="height:50px"></div>
+      </div>
+      <div class="subscore-grid" id="subscores"></div>
+      <div class="section-title">What's pulling your score down?</div>
+      <div class="insight-acc"><div class="vh acc-head" style="padding:15px" onclick="toggleAcc(this)">😴 Low sleep score (61) <span>▾</span></div><div class="acc-body"><p>You're averaging 5.5h/night. Aim for 7-8h to improve recovery and metabolic markers.</p></div></div>
+      <div class="insight-acc"><div class="vh acc-head" style="padding:15px" onclick="toggleAcc(this)">🩸 Low Haemoglobin <span>▾</span></div><div class="acc-body"><p>Your last CBC showed Hb 11.2 g/dL. Iron-rich diet and an Iron Studies test recommended.</p></div></div>
+      <div class="card" style="margin-top:14px;background:linear-gradient(120deg,#E0F2F1,#fff);border-left:4px solid var(--primary)">
+        <b>Improve your score</b><p class="muted" style="font-size:13px;margin:6px 0 12px">Book an Iron Studies test to track your anaemia recovery.</p>
+        <button class="btn sm" onclick="showScreen('testList')">Book Iron Studies →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= AI COPILOT ================= -->
+  <div class="screen" id="ai">
+    <div class="ai-head">
+      <div class="row gap12"><span class="ico" onclick="goBack()" style="color:#fff">←</span><div><b style="font-size:17px">AI Health Copilot</b><div style="font-size:11px;opacity:.85">Powered by your reports · Always learning</div></div></div>
+    </div>
+    <div class="chat-area" id="chatArea"></div>
+    <div class="chips" id="aiChips">
+      <span class="chip" onclick="askAI('Explain my Vitamin D result')">Explain my Vitamin D result</span>
+      <span class="chip" onclick="askAI('Am I at risk for diabetes?')">Am I at risk for diabetes?</span>
+      <span class="chip" onclick="askAI('What should I eat this week?')">What should I eat this week?</span>
+      <span class="chip" onclick="askAI('Which tests are due?')">Which tests are due?</span>
+    </div>
+    <div class="chat-input">
+      <input id="chatInput" placeholder="Ask anything about your health..." onkeydown="if(event.key==='Enter')sendChat()">
+      <div class="send" onclick="sendChat()">➤</div>
+    </div>
+  </div>
+
+  <!-- ================= DOCTORS ================= -->
+  <div class="screen" id="doctors">
+    <div class="appbar pt-status" style="position:sticky"><span class="ico" onclick="goHome()">←</span><h3>Doctor Consultation</h3></div>
+    <div class="filter-tabs" style="top:0;position:relative">
+      <div class="ft on" onclick="ftToggle(this)">General</div><div class="ft" onclick="ftToggle(this)">Cardiology</div>
+      <div class="ft" onclick="ftToggle(this)">Endocrinology</div><div class="ft" onclick="ftToggle(this)">Dermatology</div><div class="ft" onclick="ftToggle(this)">Nutrition</div>
+    </div>
+    <div class="scroll pad" style="padding-top:14px;padding-bottom:30px" id="docBody"></div>
+  </div>
+
+  <!-- ================= MRI & SCANS ================= -->
+  <div class="screen" id="scans">
+    <div class="appbar pt-status" style="position:sticky"><span class="ico" onclick="goHome()">←</span><h3>MRI & Scans</h3></div>
+    <div class="filter-tabs" style="top:0;position:relative">
+      <div class="ft on" onclick="ftToggle(this)">MRI</div><div class="ft" onclick="ftToggle(this)">CT Scan</div>
+      <div class="ft" onclick="ftToggle(this)">X-Ray</div><div class="ft" onclick="ftToggle(this)">Ultrasound</div><div class="ft" onclick="ftToggle(this)">PET Scan</div>
+    </div>
+    <div class="scroll pad" style="padding-top:14px;padding-bottom:30px">
+      <p class="muted" style="font-size:13px;margin-bottom:10px">Tap a body region to find scans</p>
+      <div class="body-svg">
+        <svg width="120" height="240" viewBox="0 0 120 240">
+          <circle class="region" cx="60" cy="28" r="22" onclick="bodyTap(this,'Head')"/>
+          <rect class="region" x="30" y="58" width="60" height="70" rx="14" onclick="bodyTap(this,'Chest')"/>
+          <rect class="region" x="34" y="132" width="52" height="50" rx="12" onclick="bodyTap(this,'Abdomen')"/>
+          <rect class="region" x="38" y="186" width="18" height="48" rx="9" onclick="bodyTap(this,'Left Leg')"/>
+          <rect class="region" x="64" y="186" width="18" height="48" rx="9" onclick="bodyTap(this,'Right Leg')"/>
+        </svg>
+      </div>
+      <div id="centreCards"></div>
+    </div>
+  </div>
+
+  <!-- ================= FAMILY VAULT ================= -->
+  <div class="screen" id="vault">
+    <div class="appbar pt-status" style="position:sticky"><span class="ico" onclick="goHome()">←</span><h3>Family Health Vault</h3></div>
+    <div class="member-switch" id="memberSwitch"></div>
+    <div class="scroll pad" style="padding-top:14px;padding-bottom:90px">
+      <div class="vault-acc open"><div class="vh" onclick="toggleVault(this)">📄 Reports<span class="vcount">3</span><span style="margin-left:8px">▾</span></div><div class="vault-body">
+        <div class="vault-item">🩸 CBC Report<span class="muted" style="margin-left:auto;font-size:11px">12 Jun</span></div>
+        <div class="vault-item">📊 Lipid Profile<span class="muted" style="margin-left:auto;font-size:11px">12 Jun</span></div>
+        <div class="vault-item">🦋 Thyroid Profile<span class="muted" style="margin-left:auto;font-size:11px">28 May</span></div>
+      </div></div>
+      <div class="vault-acc"><div class="vh" onclick="toggleVault(this)">💊 Prescriptions<span class="vcount">2</span><span style="margin-left:8px">▾</span></div><div class="vault-body">
+        <div class="vault-item">📝 Dr. Verma · General<span class="muted" style="margin-left:auto;font-size:11px">10 Jun</span></div>
+        <div class="vault-item">📝 Dr. Mehta · Endo<span class="muted" style="margin-left:auto;font-size:11px">2 May</span></div>
+      </div></div>
+      <div class="vault-acc"><div class="vh" onclick="toggleVault(this)">💉 Vaccinations<span class="vcount">3</span><span style="margin-left:8px">▾</span></div><div class="vault-body">
+        <div class="vault-item">💉 Influenza<span class="muted" style="margin-left:auto;font-size:11px">2025</span></div>
+        <div class="vault-item">💉 COVID Booster<span class="muted" style="margin-left:auto;font-size:11px">2024</span></div>
+        <div class="vault-item">💉 Hepatitis B<span class="muted" style="margin-left:auto;font-size:11px">2023</span></div>
+      </div></div>
+      <div class="vault-acc"><div class="vh" onclick="toggleVault(this)">📋 Medical History<span style="margin-left:auto">▾</span></div><div class="vault-body"><div class="vault-item">Mild iron-deficiency anaemia (2026)</div></div></div>
+      <div class="vault-acc"><div class="vh" onclick="toggleVault(this)">🆘 Emergency Contacts<span style="margin-left:auto">▾</span></div><div class="vault-body"><div class="vault-item">Priya (Wife) · +91 98••• •••21</div></div></div>
+    </div>
+    <div class="fab" style="bottom:24px" onclick="toast('Upload document')">📤 Upload</div>
+  </div>
+
+  <!-- ================= REWARDS ================= -->
+  <div class="screen" id="rewards">
+    <div class="appbar pt-status" style="position:sticky"><span class="ico" onclick="goHome()">←</span><h3>Rewards & Membership</h3></div>
+    <div class="scroll pad" style="padding-top:14px;padding-bottom:30px">
+      <div class="wallet">
+        <div style="font-size:13px;opacity:.85">VitalScan Wallet</div>
+        <div class="bal">1,240 <span style="font-size:16px;opacity:.8">pts</span></div>
+        <div style="font-size:13px;opacity:.9">≈ ₹124 redeemable</div>
+      </div>
+      <div class="tier-badge">
+        <div class="ring-wrap" style="width:64px;height:64px">
+          <svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" stroke="#E5E7EB" stroke-width="5" fill="none"/><circle cx="32" cy="32" r="27" stroke="#FFB300" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="170" stroke-dashoffset="60" transform="rotate(-90 32 32)"/></svg>
+          <div class="num" style="font-size:22px">🥇</div>
+        </div>
+        <div><b>Gold Member</b><p class="muted" style="font-size:12px">760 pts to Platinum</p></div>
+      </div>
+      <div class="section-title">Tier Benefits</div>
+      <div class="benefit-cols">
+        <div class="bcol"><h4>Silver</h4><div class="bl">5% off</div><div class="bl">Free collection</div></div>
+        <div class="bcol gold"><h4>Gold</h4><div class="bl">10% off</div><div class="bl">Priority slots</div><div class="bl">AI Copilot+</div></div>
+        <div class="bcol"><h4>Platinum</h4><div class="bl">15% off</div><div class="bl">Free consults</div><div class="bl">Dedicated RM</div></div>
+      </div>
+      <div class="referral">
+        <b>Refer & Earn ₹50</b><p style="font-size:13px;opacity:.9;margin-top:4px">Share your code, you both get rewards</p>
+        <div class="code">HARSHAL50</div>
+        <div class="row between"><button class="pill-btn" style="background:#fff;color:var(--accent)" onclick="toast('Share sheet opened')">Share Code</button><span style="font-size:13px">👥 3 friends joined</span></div>
+      </div>
+      <div class="section-title">Transaction History</div>
+      <div class="card">
+        <div class="txn"><div><b style="font-size:14px">Booking reward</b><div class="muted" style="font-size:11px">12 Jun</div></div><span style="color:var(--success);font-weight:600">+120 pts</span></div>
+        <div class="txn"><div><b style="font-size:14px">Referral bonus</b><div class="muted" style="font-size:11px">5 Jun</div></div><span style="color:var(--success);font-weight:600">+50 pts</span></div>
+        <div class="txn" style="border:none"><div><b style="font-size:14px">Redeemed discount</b><div class="muted" style="font-size:11px">1 Jun</div></div><span style="color:var(--critical);font-weight:600">−200 pts</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PROFILE ================= -->
+  <div class="screen" id="profile">
+    <div class="scroll" style="padding-bottom:80px">
+      <div class="prof-head">
+        <img src="https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=200&q=80" onerror="this.src='https://picsum.photos/seed/u/100'">
+        <h2>Harshal Patil</h2>
+        <div class="prof-badges"><span class="pb">34 yrs</span><span class="pb">Male</span><span class="pb">🩸 O+</span></div>
+        <button class="btn ghost" style="width:auto;margin:14px auto 0;padding:8px 24px;background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)" onclick="toast('Edit profile')">Edit Profile</button>
+      </div>
+      <div style="margin-top:14px">
+        <div class="menu-item" onclick="toast('Personal Details')"><div class="mi-ico">👤</div>Personal Details<span class="chev">›</span></div>
+        <div class="menu-item" onclick="showScreen('vault')"><div class="mi-ico">👨‍👩‍👧</div>Family Members<span class="chev">›</span></div>
+        <div class="menu-item" onclick="toast('Saved Addresses')"><div class="mi-ico">📍</div>Saved Addresses<span class="chev">›</span></div>
+        <div class="menu-item" onclick="showScreen('tracking')"><div class="mi-ico">📦</div>My Orders<span class="chev">›</span></div>
+        <div class="menu-item" onclick="showScreen('reports')"><div class="mi-ico">📄</div>Reports<span class="chev">›</span></div>
+        <div class="menu-item" onclick="showScreen('rewards')"><div class="mi-ico">🎁</div>Wallet & Rewards<span class="chev">›</span></div>
+        <div class="menu-item" onclick="toast('Help & Support')"><div class="mi-ico">💬</div>Help & Support<span class="chev">›</span></div>
+        <div class="menu-item" onclick="toast('Privacy Policy')"><div class="mi-ico">🔒</div>Privacy Policy<span class="chev">›</span></div>
+        <div class="menu-item" onclick="toast('App Settings')"><div class="mi-ico">⚙️</div>App Settings<span class="chev">›</span></div>
+        <div class="menu-item logout" onclick="showLogout()"><div class="mi-ico">🚪</div>Logout</div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nv" onclick="navTo('home',this)"><span class="nvico">🏠</span>Home</div>
+      <div class="nv" onclick="navTo('doctors',this)"><span class="nvico">🩺</span>Care</div>
+      <div class="nv" onclick="navTo('reports',this)"><span class="nvico">📄</span>Reports</div>
+      <div class="nv" onclick="navTo('healthScore',this)"><span class="nvico">💯</span>Score</div>
+      <div class="nv on"><span class="nvico">👤</span>Profile</div>
+    </div>
+  </div>
+
+  <!-- modal + toast -->
+  <div class="modal-overlay" id="logoutModal">
+    <div class="modal">
+      <h3>Logout?</h3>
+      <p class="muted" style="font-size:14px">Are you sure you want to log out of VitalScan?</p>
+      <div class="modal-btns">
+        <button class="btn ghost" onclick="hideLogout()">Cancel</button>
+        <button class="btn" style="background:var(--critical);box-shadow:none" onclick="hideLogout();showScreen('login')">Yes, Logout</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<!-- ================= ADMIN PORTAL ================= -->
+<div class="section-label" style="margin-top:8px">🖥️ Admin Portal Preview</div>
+<div class="admin-portal" id="adminPortal">
+  <div class="admin-side">
+    <div class="alogo">🩺 Vital<span>Scan</span></div>
+    <div class="admin-nav-item on">📊 Dashboard</div>
+    <div class="admin-nav-item">👥 Users</div>
+    <div class="admin-nav-item">📅 Bookings</div>
+    <div class="admin-nav-item">🧪 Tests</div>
+    <div class="admin-nav-item">📦 Packages</div>
+    <div class="admin-nav-item">👨‍⚕️ Doctors</div>
+    <div class="admin-nav-item">🚐 Technicians</div>
+    <div class="admin-nav-item">📄 Reports</div>
+    <div class="admin-nav-item">🎟️ Coupons</div>
+    <div class="admin-nav-item">🖼️ Banners</div>
+    <div class="admin-nav-item">📈 Analytics</div>
+  </div>
+  <div class="admin-main">
+    <h2>Dashboard</h2>
+    <p class="muted" style="font-size:13px">Welcome back, Admin · Wednesday, 18 June 2026</p>
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kl">Today's Bookings</div><div class="kv">142</div><div class="kt">▲ 12% vs yesterday</div></div>
+      <div class="kpi"><div class="kl">Revenue</div><div class="kv">₹84,200</div><div class="kt">▲ 8% vs yesterday</div></div>
+      <div class="kpi"><div class="kl">Active Technicians</div><div class="kv">23</div><div class="kt" style="color:var(--text2)">5 on field</div></div>
+      <div class="kpi"><div class="kl">Reports Pending</div><div class="kv">17</div><div class="kt" style="color:var(--warning)">⏳ 3 overdue</div></div>
+    </div>
+    <div class="admin-table">
+      <table>
+        <thead><tr><th>ID</th><th>Patient</th><th>Test</th><th>Status</th><th>Technician</th><th>Time</th><th>Actions</th></tr></thead>
+        <tbody>
+          <tr><td>#VS84102</td><td>Harshal Patil</td><td>Full Body Basic</td><td><span class="tag teal">On the Way</span></td><td>Rajesh K.</td><td>08:00 AM</td><td><a style="color:var(--primary)">View</a></td></tr>
+          <tr><td>#VS84099</td><td>Anjali Rao</td><td>Thyroid Profile</td><td><span class="tag green">Collected</span></td><td>Sunil M.</td><td>07:30 AM</td><td><a style="color:var(--primary)">View</a></td></tr>
+          <tr><td>#VS84095</td><td>Vikram Shah</td><td>HbA1c</td><td><span class="tag orange">Assigned</span></td><td>Priya D.</td><td>09:15 AM</td><td><a style="color:var(--primary)">View</a></td></tr>
+          <tr><td>#VS84090</td><td>Meera Iyer</td><td>Lipid Profile</td><td><span class="tag green">Report Ready</span></td><td>Rajesh K.</td><td>06:45 AM</td><td><a style="color:var(--primary)">View</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="admin-chart">
+      <b>Bookings — Last 7 Days</b>
+      <div class="bars" id="adminBars">
+        <div class="bar" data-h="60"><span>98</span></div><div class="bar" data-h="75"><span>120</span></div>
+        <div class="bar" data-h="50"><span>82</span></div><div class="bar" data-h="90"><span>138</span></div>
+        <div class="bar" data-h="70"><span>110</span></div><div class="bar" data-h="100"><span>156</span></div>
+        <div class="bar" data-h="85"><span>142</span></div>
+      </div>
+      <div class="bars-x"><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= DATA ================= */
+const DATA = {
+  user:{name:'Harshal',age:34,gender:'M',blood:'O+',city:'Navi Mumbai'},
+  family:[
+    {name:'Harshal',relation:'You',age:34,score:72,img:'https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=100&q=80'},
+    {name:'Priya',relation:'Wife',age:31,score:78,img:'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&q=80'},
+    {name:'Ramesh',relation:'Father',age:62,score:65,img:'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&q=80'},
+    {name:'Sunita',relation:'Mother',age:58,score:70,img:'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&q=80'}
+  ],
+  tests:[
+    {name:'CBC (Complete Blood Count)',cat:'All',params:18,price:299,mrp:599,time:'6h'},
+    {name:'Thyroid Profile Total',cat:'Hormones',params:3,price:349,mrp:699,time:'12h'},
+    {name:'HbA1c',cat:'Diabetes',params:1,price:249,mrp:499,time:'6h'},
+    {name:'Vitamin D (25-OH)',cat:'Vitamins',params:1,price:799,mrp:1599,time:'24h'},
+    {name:'Vitamin B12',cat:'Vitamins',params:1,price:299,mrp:599,time:'12h'},
+    {name:'Lipid Profile',cat:'All',params:8,price:349,mrp:699,time:'6h'},
+    {name:'LFT (Liver Function Test)',cat:'Liver',params:12,price:399,mrp:799,time:'12h'},
+    {name:'KFT (Kidney Function Test)',cat:'Kidney',params:9,price:349,mrp:699,time:'12h'},
+    {name:'Iron Studies',cat:'All',params:4,price:499,mrp:999,time:'24h'},
+    {name:'CRP (C-Reactive Protein)',cat:'All',params:1,price:399,mrp:799,time:'12h'}
+  ],
+  packages:[
+    {name:'Full Body Basic',tests:58,price:599,mrp:2499,ico:'🫀',pop:true,tags:['CBC','Lipid','Thyroid']},
+    {name:'Diabetes Care',tests:22,price:799,mrp:2999,ico:'🩸',pop:false,tags:['HbA1c','Glucose','Insulin']},
+    {name:'Heart Risk Profile',tests:34,price:1199,mrp:3999,ico:'❤️',pop:true,tags:['Lipid','ECG','CRP']},
+    {name:"Women's Wellness",tests:47,price:899,mrp:3499,ico:'🌸',pop:false,tags:['Thyroid','Iron','Vit D']},
+    {name:'Senior Citizen',tests:72,price:1499,mrp:5999,ico:'👴',pop:false,tags:['Full Body','Cardiac','Bone']}
+  ],
+  doctors:[
+    {name:'Dr. Priya Sharma',spec:'Cardiologist',exp:14,rating:4.9,langs:'EN · HI',slot:'Today 5:30 PM',img:'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=200&q=80'},
+    {name:'Dr. Arjun Mehta',spec:'Endocrinologist',exp:11,rating:4.8,langs:'EN · HI · MR',slot:'Today 6:00 PM',img:'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&q=80'},
+    {name:'Dr. Sneha Kulkarni',spec:'Dermatologist',exp:9,rating:4.7,langs:'EN · MR',slot:'Tomorrow 10 AM',img:'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=200&q=80'},
+    {name:'Dr. Rahul Verma',spec:'General Physician',exp:16,rating:4.9,langs:'EN · HI',slot:'Today 4:00 PM',img:'https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=200&q=80'}
+  ],
+  centres:[
+    {name:'Metropolis Diagnostics',area:'Vashi',dist:'1.2 km',price:'₹3,500',slots:'4 slots today'},
+    {name:'SRL Diagnostics',area:'Kharghar',dist:'4.5 km',price:'₹3,200',slots:'2 slots today'},
+    {name:'Dr. Lal PathLabs',area:'Nerul',dist:'2.8 km',price:'₹3,800',slots:'6 slots today'}
+  ],
+  cbcParams:[
+    {n:'Haemoglobin',v:'11.2',u:'g/dL',ref:'13.0–17.0',s:'abn',t:'Low'},
+    {n:'WBC Count',v:'7,800',u:'/µL',ref:'4,000–11,000',s:'norm',t:'Normal'},
+    {n:'Platelets',v:'2.1',u:'L/µL',ref:'1.5–4.5',s:'norm',t:'Normal'},
+    {n:'MCV',v:'72',u:'fL',ref:'80–100',s:'bord',t:'Low'},
+    {n:'RBC Count',v:'4.1',u:'M/µL',ref:'4.5–5.5',s:'abn',t:'Low'}
+  ],
+  healthScore:{overall:72,nutrition:68,fitness:74,sleep:61,lifestyle:70,metabolic:79,risk:65},
+  aiChat:[
+    {role:'ai',text:"Hi Harshal, I've analysed your latest reports. Ask me anything about your health."},
+    {role:'user',text:'Why is my Haemoglobin low?'},
+    {role:'ai',text:'Your haemoglobin is 11.2 g/dL, below the normal range of 13.0–17.0 g/dL for males. This may indicate mild anaemia, likely iron-deficiency related given your low MCV and RBC. Recommended: an Iron Studies test plus more dietary iron (spinach, lentils, red meat).',risk:'Moderate',action:'Book Iron Studies'},
+    {role:'user',text:'What should I eat this week?'},
+    {role:'ai',text:'Prioritise iron-rich foods: leafy greens, lentils, fortified cereals, lean meats. Pair with Vitamin C to boost absorption, and avoid tea/coffee with meals. Your Vitamin D is borderline too — aim for 20 min of morning sunlight daily.',risk:'Low',action:'Book Nutrition Consult'}
+  ]
+};
+
+/* ================= SCREEN MGMT ================= */
+let screenHistory=['splash'];
+let bookingStep=1;
+function showScreen(id,direction='forward'){
+  const cur=document.querySelector('.screen.active');
+  const next=document.getElementById(id);
+  if(cur===next)return;
+  if(cur){cur.classList.remove('active');}
+  next.classList.add('active');
+  next.scrollTop=0;
+  const sc=next.querySelector('.scroll');if(sc)sc.scrollTop=0;
+  if(direction==='forward' && screenHistory[screenHistory.length-1]!==id)screenHistory.push(id);
+  updateStatusbar(id);
+  runScreenInit(id);
+}
+function goBack(){
+  if(screenHistory.length>1){screenHistory.pop();showScreen(screenHistory[screenHistory.length-1],'back');}
+}
+function goHome(){showScreen('home');screenHistory=['home'];}
+function updateStatusbar(id){
+  const sb=document.getElementById('statusbar');
+  const light=['splash','onboarding','home','ai','profile'].includes(id);
+  sb.classList.toggle('light',light);
+}
+function navTo(id,el){
+  document.querySelectorAll('.bottom-nav .nv').forEach(n=>n.classList.remove('on'));
+  if(el)el.classList.add('on');
+  showScreen(id);
+}
+
+/* ================= INIT PER SCREEN ================= */
+function runScreenInit(id){
+  if(id==='healthScore')initHealthScore();
+  if(id==='reportDetail')initReportDetail();
+  if(id==='ai')initAI();
+  if(id==='doctors')renderDoctors();
+  if(id==='scans')renderCentres();
+  if(id==='vault')renderMembers();
+  if(id==='testList')renderTests('All');
+  if(id==='pkgList')renderPkgList();
+  if(id==='search')renderTrending();
+}
+
+/* ================= SPLASH / ONBOARDING ================= */
+setTimeout(()=>{if(document.querySelector('.screen.active').id==='splash')showScreen('onboarding');},2500);
+let onbIdx=0;
+function onbNext(){
+  onbIdx++;
+  if(onbIdx>2){showScreen('login');return;}
+  document.getElementById('onbTrack').style.transform=`translateX(-${onbIdx*390}px)`;
+  document.querySelectorAll('#onbDots i').forEach((d,i)=>d.classList.toggle('on',i===onbIdx));
+}
+
+/* ================= LOGIN ================= */
+function showOtp(){
+  document.getElementById('loginPhase').style.display='none';
+  document.getElementById('otpPhase').style.display='block';
+  const boxes=document.querySelectorAll('#otpBoxes input');
+  boxes.forEach((b,i)=>{b.value=['1','2','3','4','5','6'][i]||'';b.oninput=()=>{if(b.value&&boxes[i+1])boxes[i+1].focus();};});
+  setTimeout(()=>boxes[0].focus(),100);
+  let t=30;const el=document.getElementById('resendT');
+  const iv=setInterval(()=>{t--;el.textContent=t;if(t<=0){clearInterval(iv);el.parentElement.innerHTML='<span style="color:var(--primary);font-weight:600">Resend OTP</span>';}},1000);
+}
+
+/* ================= HOME ================= */
+function initHome(){
+  // health ring
+  setTimeout(()=>{document.getElementById('homeRing').style.transition='stroke-dashoffset 1.2s ease-out';document.getElementById('homeRing').style.strokeDashoffset=226-(226*72/100);},300);
+  // quick grid stagger
+  document.querySelectorAll('#qgrid .qitem').forEach((q,i)=>{q.style.animationDelay=(i*60)+'ms';setTimeout(()=>q.classList.add('in'),50);});
+  // popular packages
+  const pp=document.getElementById('popPkgs');
+  pp.innerHTML=DATA.packages.slice(0,4).map((p,i)=>`<div class="pkg-card" style="animation-delay:${i*80}ms" onclick="showScreen('pkgDetail')"><div class="pkico">${p.ico}</div><h4>${p.name}</h4><div class="cnt">${p.tests} tests</div><div><span class="price">₹${p.price}</span><span class="mrp">₹${p.mrp}</span></div></div>`).join('');
+  // reco
+  document.getElementById('recoCards').innerHTML=DATA.tests.slice(0,3).map(t=>testCardHTML(t)).join('');
+  // family
+  document.getElementById('famRow').innerHTML=DATA.family.map(f=>`<div class="fam-av" onclick="showScreen('vault')"><img src="${f.img}" onerror="this.src='https://picsum.photos/seed/${f.name}/100'"><span class="score-badge">${f.score}</span><span>${f.relation==='You'?'You':f.name}</span></div>`).join('');
+  // reveal observer
+  initReveal();
+}
+function initReveal(){
+  const obs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in');}),{threshold:.15});
+  document.querySelectorAll('.reveal').forEach(r=>obs.observe(r));
+}
+// carousel
+let carIdx=0;
+setInterval(()=>{
+  if(document.querySelector('.screen.active')?.id!=='home')return;
+  carIdx=(carIdx+1)%3;
+  document.getElementById('carTrack').style.transform=`translateX(-${carIdx*100}%)`;
+  document.querySelectorAll('#carDots i').forEach((d,i)=>d.classList.toggle('on',i===carIdx));
+},4000);
+
+/* ================= TESTS ================= */
+function testCardHTML(t){
+  const disc=Math.round((1-t.price/t.mrp)*100);
+  return `<div class="test-card"><div class="row between"><div style="flex:1"><h4>${t.name}</h4><div class="muted" style="font-size:12px">${t.params} parameter${t.params>1?'s':''}</div></div><span class="disc-badge">${disc}% OFF</span></div>
+  <div class="test-meta"><span class="tag teal">🕐 Report in ${t.time}</span></div>
+  <div class="row between"><div><span class="price">₹${t.price}</span><span class="mrp">₹${t.mrp}</span></div><button class="add-btn" onclick="toggleAdd(this,'${t.name}',${t.price})">+ Add</button></div></div>`;
+}
+function renderTests(cat){
+  const list=cat==='All'?DATA.tests:DATA.tests.filter(t=>t.cat===cat||t.cat==='All'&&false);
+  const filtered=cat==='All'?DATA.tests:DATA.tests.filter(t=>t.cat===cat);
+  document.getElementById('testListBody').innerHTML=filtered.map(testCardHTML).join('');
+  document.getElementById('testCount').textContent=filtered.length+' tests';
+}
+function filterTests(cat,el){
+  document.querySelectorAll('#testTabs .ft').forEach(f=>f.classList.remove('on'));el.classList.add('on');
+  renderTests(cat);
+}
+function toggleAdd(btn,name,price){
+  btn.classList.toggle('added');
+  if(btn.classList.contains('added')){btn.textContent='✓ Added';addToCart(name,price);toast(name+' added to cart');}
+  else{btn.textContent='+ Add';}
+}
+
+/* ================= PACKAGES ================= */
+let cmpSel=0;
+function renderPkgList(){
+  document.getElementById('pkgListBody').innerHTML=DATA.packages.map(p=>{
+    const disc=Math.round((1-p.price/p.mrp)*100);
+    return `<div class="pl-card">${p.pop?'<div class="most-pop">⭐ MOST POPULAR</div>':''}
+    <div class="row gap12"><div class="pkico" style="width:46px;height:46px;font-size:22px">${p.ico}</div><div style="flex:1"><h4 style="font-size:16px">${p.name}</h4><div class="muted" style="font-size:12px">${p.tests} tests · ${disc}% off</div></div></div>
+    <div class="incl-tags">${p.tags.map(t=>`<span class="tag teal">${t}</span>`).join('')}</div>
+    <div class="row between"><div><span class="price">₹${p.price}</span><span class="mrp">₹${p.mrp}</span></div><label class="cmp-chk"><input type="checkbox" onchange="cmpToggle(this)">Compare</label></div>
+    <div class="row gap8" style="margin-top:12px"><button class="btn ghost sm" style="flex:1" onclick="showScreen('pkgDetail')">View Details</button><button class="btn sm" style="flex:1" onclick="addToCart('${p.name}',${p.price});showScreen('cart')">Book Now</button></div></div>`;
+  }).join('');
+}
+function cmpToggle(c){cmpSel+=c.checked?1:-1;const bar=document.getElementById('compareBar');document.getElementById('cmpCount').textContent=cmpSel;bar.classList.toggle('show',cmpSel>=2);}
+
+/* ================= DETAIL ================= */
+function detailTab(id,el){
+  document.querySelectorAll('#detailTabs .dt').forEach(d=>d.classList.remove('on'));el.classList.add('on');
+  document.querySelectorAll('#pkgDetail .tab-pane').forEach(p=>p.classList.remove('on'));
+  document.getElementById('tab-'+id).classList.add('on');
+}
+function toggleAcc(el){el.parentElement.classList.toggle('open');}
+
+/* ================= CART ================= */
+let cart=[{name:'CBC (Complete Blood Count)',price:299,member:0},{name:'Lipid Profile',price:349,member:0}];
+function addToCart(name,price){if(!cart.find(c=>c.name===name))cart.push({name,price,member:0});renderCart();}
+function renderCart(){
+  const body=document.getElementById('cartItems');if(!body)return;
+  body.innerHTML=cart.map((c,i)=>`<div class="cart-item"><div class="row between"><div><b>${c.name}</b><div class="muted" style="font-size:12px">₹${c.price}</div></div><span onclick="removeCart(${i})" style="color:var(--critical);cursor:pointer">🗑</span></div>
+  <div class="assign-chips">${DATA.family.map((f,fi)=>`<span class="ac ${c.member===fi?'on':''}" onclick="assign(${i},${fi})"><img src="${f.img}">${f.relation==='You'?'You':f.name}</span>`).join('')}</div></div>`).join('');
+  recalc();
+}
+function removeCart(i){cart.splice(i,1);renderCart();}
+function assign(i,fi){cart[i].member=fi;renderCart();}
+let couponOn=false;
+function recalc(){
+  const total=cart.reduce((s,c)=>s+c.price,0);
+  const mrp=Math.round(total*1.9);
+  const coupon=couponOn?150:0;
+  document.getElementById('bkMrp').textContent='₹'+mrp;
+  document.getElementById('bkDisc').textContent='− ₹'+(mrp-total+coupon);
+  document.getElementById('bkTotal').textContent='₹'+(total-coupon);
+}
+function applyCoupon(){couponOn=true;document.getElementById('couponSuccess').style.display='inline-flex';recalc();toast('Coupon HEALTH20 applied!');}
+
+/* ================= BOOKING ================= */
+function startBooking(){bookingStep=1;showScreen('booking');renderDates();renderSlots();updateBookStep();}
+function updateBookStep(){
+  document.querySelectorAll('.book-step').forEach((s,i)=>s.classList.toggle('on',i===bookingStep-1));
+  document.getElementById('stepBar').style.width=(bookingStep*20)+'%';
+  const titles=['Who is this for?','Confirm Address','Select Date','Select Time Slot','Payment & Confirm'];
+  document.getElementById('bookTitle').textContent=titles[bookingStep-1];
+  const btn=document.getElementById('bookBtn');
+  btn.textContent=bookingStep===5?'Confirm & Pay ₹1099':'Continue';
+}
+function bookNext(){
+  if(bookingStep<5){bookingStep++;updateBookStep();}
+  else{showScreen('confirm');}
+}
+function bookBack(){if(bookingStep>1){bookingStep--;updateBookStep();}else goBack();}
+function selCard(el){el.parentElement.querySelectorAll('.sel-card').forEach(c=>c.classList.remove('sel'));el.classList.add('sel');}
+function selPay(el){el.parentElement.querySelectorAll('.pay-method').forEach(c=>c.classList.remove('sel'));el.classList.add('sel');}
+function renderDates(){
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  let html='';
+  for(let i=0;i<7;i++){const cls=i===0?'on':'';html+=`<div class="date-pill ${cls}" onclick="pickDate(this)"><div class="d">${days[(3+i)%7]}</div><div class="n">${18+i}</div></div>`;}
+  document.getElementById('dateScroll').innerHTML=html;
+}
+function pickDate(el){el.parentElement.querySelectorAll('.date-pill').forEach(d=>d.classList.remove('on'));el.classList.add('on');}
+function renderSlots(){
+  const slots=['6–7 AM','7–8 AM','8–9 AM','9–10 AM','10–11 AM','11–12 PM'];
+  document.getElementById('slotGrid').innerHTML=slots.map((s,i)=>`<div class="slot ${i===1?'on':''} ${i===4?'off':''}" style="animation-delay:${i*50}ms" onclick="${i===4?'':'pickSlot(this)'}">${s}</div>`).join('');
+}
+function pickSlot(el){el.parentElement.querySelectorAll('.slot').forEach(s=>s.classList.remove('on'));el.classList.add('on');}
+function slotTab(el,k){el.parentElement.querySelectorAll('.st').forEach(s=>s.classList.remove('on'));el.classList.add('on');renderSlots();}
+
+/* ================= REPORTS ================= */
+function repTab(el,k){el.parentElement.querySelectorAll('.tb').forEach(t=>t.classList.remove('on'));el.classList.add('on');}
+function ftToggle(el){el.parentElement.querySelectorAll('.ft').forEach(f=>f.classList.remove('on'));el.classList.add('on');}
+function initReportDetail(){
+  const box=document.getElementById('paramRows');
+  box.innerHTML=DATA.cbcParams.map(p=>{
+    const ico=p.s==='norm'?'✓':p.s==='bord'?'!':'⚠';
+    return `<div class="param-row"><div class="pstat ${p.s}">${ico}</div><div class="pinfo"><b>${p.n}</b><br><small>Ref: ${p.ref} ${p.u}</small></div><div class="pval"><b>${p.v}</b> <small class="muted">${p.u}</small><br><span class="tag ${p.s==='norm'?'green':p.s==='bord'?'orange':'red'}">${p.t}</span></div></div>`;
+  }).join('');
+  document.querySelectorAll('#paramRows .param-row').forEach((r,i)=>{r.style.animationDelay=(i*80)+'ms';setTimeout(()=>r.classList.add('in'),20);});
+  setTimeout(()=>document.getElementById('sparkBox').classList.add('in'),300);
+}
+
+/* ================= HEALTH SCORE ================= */
+function initHealthScore(){
+  const hs=DATA.healthScore;
+  const ga=document.getElementById('bigGauge');
+  setTimeout(()=>{ga.style.transition='stroke-dashoffset 1.5s ease-out';ga.style.strokeDashoffset=490-(490*hs.overall/100);},200);
+  // count up
+  let n=0;const num=document.getElementById('gaugeNum');
+  const iv=setInterval(()=>{n+=2;if(n>=hs.overall){n=hs.overall;clearInterval(iv);}num.textContent=n;},30);
+  // subscores
+  const subs=[['Nutrition','🥗',hs.nutrition],['Fitness','💪',hs.fitness],['Sleep','😴',hs.sleep],['Lifestyle','🌿',hs.lifestyle],['Metabolic','🔥',hs.metabolic],['Risk','🛡️',hs.risk]];
+  document.getElementById('subscores').innerHTML=subs.map(s=>{
+    const col=s[2]>=75?'var(--success)':s[2]>=65?'var(--warning)':'var(--critical)';
+    const lbl=s[2]>=75?'green':s[2]>=65?'orange':'red';
+    const txt=s[2]>=75?'Great':s[2]>=65?'Fair':'Low';
+    return `<div class="ss-card"><div class="ss-top"><span class="ss-ico">${s[1]}</span><b style="font-size:14px">${s[0]}</b><span style="margin-left:auto;font-weight:700">${s[2]}</span></div><div class="ss-bar"><i style="background:${col}" data-w="${s[2]}"></i></div><span class="tag ${lbl}">${txt}</span></div>`;
+  }).join('');
+  setTimeout(()=>{document.querySelectorAll('#subscores .ss-bar i').forEach((b,i)=>{setTimeout(()=>b.style.width=b.dataset.w+'%',i*100);});},400);
+}
+
+/* ================= AI CHAT ================= */
+let aiInit=false;
+function initAI(){
+  if(aiInit)return;aiInit=true;
+  const area=document.getElementById('chatArea');area.innerHTML='';
+  DATA.aiChat.forEach((m,i)=>{setTimeout(()=>addBubble(m),i*350);});
+  document.querySelectorAll('#aiChips .chip').forEach((c,i)=>c.style.animationDelay=(i*100)+'ms');
+}
+function addBubble(m){
+  const area=document.getElementById('chatArea');
+  let extra='';
+  if(m.role==='ai'&&m.risk){extra=`<div class="ai-extra"><span class="tag ${m.risk==='Low'?'green':m.risk==='Moderate'?'orange':'red'}">Risk: ${m.risk}</span><button class="add-btn" style="padding:5px 12px;font-size:11px" onclick="showScreen('testList')">${m.action}</button></div>`;}
+  area.insertAdjacentHTML('beforeend',`<div class="bubble ${m.role}">${m.text}${extra}</div>`);
+  area.scrollTop=area.scrollHeight;
+}
+function askAI(q){document.getElementById('chatInput').value=q;sendChat();}
+function sendChat(){
+  const inp=document.getElementById('chatInput');const q=inp.value.trim();if(!q)return;
+  addBubble({role:'user',text:q});inp.value='';
+  const area=document.getElementById('chatArea');
+  const typing=document.createElement('div');typing.className='typing';typing.innerHTML='<i></i><i></i><i></i>';
+  area.appendChild(typing);area.scrollTop=area.scrollHeight;
+  setTimeout(()=>{typing.remove();addBubble({role:'ai',text:"Based on your recent reports, I'd recommend monitoring this closely. Your iron markers suggest mild anaemia — an Iron Studies test would give us a clearer picture.",risk:'Moderate',action:'Book Iron Studies'});},800);
+}
+
+/* ================= DOCTORS ================= */
+function renderDoctors(){
+  document.getElementById('docBody').innerHTML=DATA.doctors.map(d=>`<div class="doc-card"><div class="doc-top"><img src="${d.img}" onerror="this.src='https://picsum.photos/seed/${d.name}/100'"><div style="flex:1"><b>${d.name}</b><div class="muted" style="font-size:12px">${d.spec} · ${d.exp} yrs</div><div style="font-size:12px;margin-top:3px">⭐ ${d.rating} · ${d.langs}</div><div class="tag teal" style="margin-top:5px">🕐 Next: ${d.slot}</div></div></div>
+  <div class="doc-modes"><div class="dm" onclick="toast('Booking video consult')">📹 Video<b>₹499</b></div><div class="dm" onclick="toast('Booking audio consult')">📞 Audio<b>₹299</b></div><div class="dm" onclick="toast('Booking chat consult')">💬 Chat<b>₹199</b></div></div></div>`).join('');
+}
+
+/* ================= SCANS ================= */
+function renderCentres(){
+  document.getElementById('centreCards').innerHTML=DATA.centres.map(c=>`<div class="centre-card"><div class="row between"><div><b>${c.name}</b><div class="muted" style="font-size:12px">${c.area} · ${c.dist}</div></div><span class="nabl-badge">🏅 NABL</span></div>
+  <div class="row between" style="margin-top:10px"><div><span class="price" style="font-size:16px">${c.price}</span><span class="muted" style="font-size:11px"> onwards</span></div><span class="tag green">${c.slots}</span></div>
+  <button class="btn sm" style="margin-top:10px;width:100%" onclick="toast('Booking slot at ${c.name}')">Book Slot</button></div>`).join('');
+}
+function bodyTap(el,part){document.querySelectorAll('.body-svg .region').forEach(r=>r.classList.remove('on'));el.classList.add('on');toast('Scans for '+part);}
+
+/* ================= VAULT ================= */
+function renderMembers(){
+  document.getElementById('memberSwitch').innerHTML=DATA.family.map((f,i)=>`<div class="ms ${i===0?'on':''}" onclick="switchMember(this)"><img src="${f.img}" onerror="this.src='https://picsum.photos/seed/${f.name}/100'"><span>${f.relation==='You'?'You':f.name}</span></div>`).join('');
+}
+function switchMember(el){el.parentElement.querySelectorAll('.ms').forEach(m=>m.classList.remove('on'));el.classList.add('on');}
+function toggleVault(el){el.parentElement.classList.toggle('open');}
+
+/* ================= SEARCH ================= */
+function renderTrending(){
+  const box=document.getElementById('trendingList');if(!box)return;
+  box.innerHTML=DATA.tests.slice(0,4).map(t=>`<div class="row between" style="padding:12px 0;border-bottom:1px solid var(--border)" onclick="showScreen('testList')"><div class="row gap12"><span>🧪</span><div><b style="font-size:14px">${t.name}</b><div class="muted" style="font-size:11px">Report in ${t.time}</div></div></div><span class="price" style="font-size:14px">₹${t.price}</span></div>`).join('');
+}
+function liveSearch(){
+  const q=document.getElementById('searchInput').value.toLowerCase();
+  const def=document.getElementById('searchDefault');const res=document.getElementById('searchResults');
+  if(!q){def.style.display='block';res.innerHTML='';return;}
+  def.style.display='none';
+  const matches=DATA.tests.filter(t=>t.name.toLowerCase().includes(q));
+  res.innerHTML=matches.length?matches.map(testCardHTML).join(''):'<p class="muted" style="text-align:center;padding:30px">No tests found</p>';
+}
+
+/* ================= MISC ================= */
+function showLogout(){document.getElementById('logoutModal').classList.add('show');}
+function hideLogout(){document.getElementById('logoutModal').classList.remove('show');}
+let toastT;
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200);}
+
+// admin bars animate
+setTimeout(()=>{document.querySelectorAll('#adminBars .bar').forEach((b,i)=>{setTimeout(()=>b.style.height=b.dataset.h+'%',i*100);});},600);
+renderCart();
+</script>
+</body>
+</html>
